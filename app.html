@@ -97,7 +97,17 @@ details>summary{cursor:pointer;color:var(--pri);font-weight:500;padding:4px 0;li
 .bar .seg{display:flex;gap:4px;flex-wrap:wrap}
 .chipb{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:5px 11px;border-radius:99px;cursor:pointer;font:500 13px inherit;font-family:inherit}
 .chipb.on{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}.chipb small{opacity:.75;margin-left:4px}
-.item{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin-bottom:10px;padding:14px 16px;border-left:4px solid var(--line)}
+.item{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin-bottom:10px;padding:14px 16px;border-left:4px solid var(--line);content-visibility:auto;contain-intrinsic-size:auto 170px}
+#bar{position:fixed;top:0;left:0;right:0;height:3px;z-index:9999;overflow:hidden;opacity:0;transition:opacity .15s;pointer-events:none}#bar.on{opacity:1}
+#bar i{position:absolute;top:0;bottom:0;left:0;width:38%;background:var(--hi);animation:barrun 1.1s ease-in-out infinite}
+@keyframes barrun{0%{transform:translateX(-100%)}100%{transform:translateX(270%)}}
+#busy{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9998;display:none;align-items:center;gap:10px;background:var(--pri-2);color:var(--on-pri);padding:10px 16px;border-radius:999px;box-shadow:var(--sh);font-size:14px}
+#busy.on{display:flex}#busy .sp{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.skel{display:grid;gap:12px}.skel div{height:84px;border-radius:var(--r);background:linear-gradient(90deg,var(--sunk) 25%,var(--line) 37%,var(--sunk) 63%);background-size:400% 100%;animation:shim 1.3s ease-in-out infinite}
+.skel div:first-child{height:44px;width:55%}@keyframes shim{0%{background-position:100% 50%}100%{background-position:0 50%}}
+#main.swap{animation:swapin .16s ease-out}@keyframes swapin{from{opacity:.35}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#bar i{animation:none;width:100%}#busy .sp{animation:none}.skel div{animation:none}#main.swap{animation:none}}
 .item.KRITIKAL{border-left-color:var(--kt)}.item.MAYOR{border-left-color:var(--my)}.item.MINOR{border-left-color:var(--mn)}.item.POSITIF{border-left-color:var(--ps)}
 .item .hd{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.item .hd .tt{flex:1;min-width:240px}.item .id{font-weight:700;color:var(--pri);margin-right:6px}
 .score{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
@@ -124,6 +134,7 @@ dialog::backdrop{background:rgba(8,20,26,.55)}
  <div class="railfoot"><span class="chip"><i class="dot" id="sdot"></i><span id="sync">lokal</span></span><span class="chip" id="who"></span>
   <button class="btn" id="btnTheme" onclick="App.theme()">Tema: Terang</button><button class="btn" onclick="flush()">Simpan sekarang</button><button class="btn" onclick="App.cfg()">Koneksi</button><button class="btn hide" id="btnOut" onclick="App.out()">Keluar</button></div>
 </aside>
+<div id="bar" aria-hidden="true"><i></i></div><div id="busy" role="status" aria-live="polite"><span class="sp"></span><span id="busyT">Memproses…</span></div>
 <div class="work"><header class="top"><div class="grow"><h1 id="ttl"></h1><p id="sub"></p></div><div id="act"></div></header><main id="main"></main></div>
 </div>
 <div id="msg" role="status" aria-live="polite"></div>
@@ -139,6 +150,13 @@ dialog::backdrop{background:rgba(8,20,26,.55)}
 <p class="mu" style="font-size:12.5px">Tautan akses hanya berisi alamat Web App, tanpa kunci.</p></form></dialog>
 <script src="config.js" onerror="void 0"></script><script>try{const m=location.hash.match(/[#&]u=([^&]+)/);if(m){const u=decodeURIComponent(m[1]);if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))localStorage.setItem("smkp_url",u);history.replaceState(null,"",location.pathname+location.search)}}catch(e){}</script><script src="master_web.js"></script><script src="edaran.js" onerror="void 0"></script><script src="core.js"></script>
 <script>
+const Busy={n:0,t:null,on:false,msg:'Memproses…',
+ show(){this.on=true;const b=document.getElementById('bar'),y=document.getElementById('busy');if(b)b.classList.add('on');if(y){document.getElementById('busyT').textContent=this.msg;y.classList.add('on')}},
+ start(m,now){this.n++;if(m)this.msg=m;if(this.on){document.getElementById('busyT').textContent=this.msg;return}if(now){clearTimeout(this.t);this.show()}else if(!this.t)this.t=setTimeout(()=>{this.t=null;if(this.n)this.show()},250)},
+ end(){this.n=Math.max(0,this.n-1);if(this.n)return;clearTimeout(this.t);this.t=null;this.on=false;const b=document.getElementById('bar'),y=document.getElementById('busy');if(b)b.classList.remove('on');if(y)y.classList.remove('on')}};
+// jalankan pekerjaan berat setelah indikator sempat tampil
+const frame=()=>new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;r()}};requestAnimationFrame(()=>setTimeout(f,0));setTimeout(f,80)});
+async function busy(msg,fn){Busy.start(msg,true);try{await frame();return await fn()}finally{Busy.end()}}
 // ---------- Store: Apps Script bila dikonfigurasi, jika tidak localStorage ----------
 const Store={
   role:'admin',cur(){try{return localStorage.getItem('smkp_cur')||'a1'}catch(e){return'a1'}},
@@ -162,9 +180,10 @@ const Store={
   async set0(k,v){
     if(this.url()){await this.call({a:'set',key:k,value:v});return}
     try{localStorage.setItem('smkp:'+k,JSON.stringify(v))}catch(e){}},
-  async call(b,n){n=n||0;b.k=this.key();
+  async call(b,n){if(n)return this.call0(b,n);Busy.start('Menghubungi cloud…');try{return await this.call0(b,0)}finally{Busy.end()}},
+  async call0(b,n){n=n||0;b.k=this.key();
     try{const r=await fetch(this.url(),{method:'POST',body:JSON.stringify(b)});const j=await r.json();if(!j.ok){if(j.err==='auth'||j.err==='forbidden'||j.err==='readonly'){n=9;}throw new Error(j.err)}if(j.role)this.role=j.role;return j}
-    catch(e){if(n<2&&!/^(auth|forbidden|readonly)$/.test(e.message)){await new Promise(r=>setTimeout(r,1500));return this.call(b,n+1)}throw e}}
+    catch(e){if(n<2&&!/^(auth|forbidden|readonly)$/.test(e.message)){await new Promise(r=>setTimeout(r,1500));return this.call0(b,n+1)}throw e}}
 };
 const $=(s,r)=>(r||document).querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -559,7 +578,12 @@ function tabPlan(){
   <div class="card"><h2>Metode &amp; sampel per kriteria</h2>
   <div class="row"><button class="btn s" onclick="addAllRecEverywhere()">Tambahkan semua rekomendasi sampel</button><span class="mu">Rekomendasi disusun dari kriteria nilai tertinggi dan tidak masuk dokumen sebelum Anda tambahkan.</span></div><p class="mu">Diturunkan dari kriteria nilai tertinggi setiap sub-elemen. Centang N/A bila tidak berlaku (masuk Pengecualian).</p>
   <table><tr><th style="width:55px">ID</th><th>Sub-elemen / checkpoint</th><th style="width:70px">N/A</th></tr>
-  ${MASTER.map(it=>{const na=pl.na[it.id];return `<tr><td><b>${it.id}</b></td><td><b>${esc(it.name)}</b>${objBadge(it.id)} <span class="mu">(maks ${it.max})</span><details ${na?'':'open'}><summary class="mu">${it.cp.length} checkpoint</summary>${it.cp.map((c,i)=>`<div style="margin:5px 0;padding-left:8px;border-left:3px solid var(--line)">${i+1}. ${esc(cl(c.t))}${detHTML(it,i)}${tpNote(it,i,0)}${cpPills(it,i,c,sm,true)}</div>`).join('')}${libHTML(it)}${oaHTML(it,sm)}</details></td><td>${it.na?`<input type="checkbox" style="width:auto" ${na?'checked':''} onchange="S.plan.na['${it.id}']=this.checked?1:0;save('plan')">`:'<span class="mu">–</span>'}</td></tr>`}).join('')}</table></div>`}
+  ${(window._plSm=sm,'')}${MASTER.map((it,ix)=>ix>=LZ?`<tr class="lz" data-lz="${it.id}"><td><b>${it.id}</b></td><td class="mu" style="height:96px">${esc(it.name)} · memuat rincian…</td><td></td></tr>`:planRow(it,sm)).join('')}</table></div>`}
+const LZ=10;
+function planRow(it,sm){const pl=S.plan,na=pl.na[it.id];return `<tr><td><b>${it.id}</b></td><td><b>${esc(it.name)}</b>${objBadge(it.id)} <span class="mu">(maks ${it.max})</span><details ${na?'':'open'}><summary class="mu">${it.cp.length} checkpoint</summary>${it.cp.map((c,i)=>`<div style="margin:5px 0;padding-left:8px;border-left:3px solid var(--line)">${i+1}. ${esc(cl(c.t))}${detHTML(it,i)}${tpNote(it,i,0)}${cpPills(it,i,c,sm,true)}</div>`).join('')}${libHTML(it)}${oaHTML(it,sm)}</details></td><td>${it.na?`<input type="checkbox" style="width:auto" ${na?'checked':''} onchange="S.plan.na['${it.id}']=this.checked?1:0;save('plan')">`:'<span class="mu">–</span>'}</td></tr>`}
+let _lzTok=0;
+function hydrateLazy(){const q=[...document.querySelectorAll('tr.lz')];if(!q.length)return;const tok=++_lzTok,ric=window.requestIdleCallback?f=>requestIdleCallback(f,{timeout:200}):f=>setTimeout(f,16);
+  const step=()=>{if(tok!==_lzTok)return;const t0=performance.now();while(q.length&&performance.now()-t0<10){const tr=q.shift();if(!tr.isConnected)continue;const it=MASTER.find(i=>i.id===tr.dataset.lz);if(it)tr.outerHTML=planRow(it,window._plSm)}if(q.length)ric(step);else lockUI()};ric(step)}
 
 
 // ---------- Penilaian ----------
@@ -576,7 +600,11 @@ function subAgg(it){const key=it.id.split('.').slice(0,2).join('.');let v=0,m=0;
   MASTER.forEach(i=>{if(i.el!==it.el||i.id.split('.').slice(0,2).join('.')!==key||S.plan.na[i.id])return;const n=S.nilai[i.id];if(!n||n.v===''||n.v==null)return;v+=Number(n.v);m+=Number(i.max)});
   return m?v/m*100:100}
 function loc30(n){return Number(n.locTot)>0&&Number(n.locNC)/Number(n.locTot)>0.3}
-function setNil(id,v){NV(id).v=v===''?'':Number(v);save('nilai');render()}
+let _nilT;
+function setNil(id,v){const it=MASTER.find(i=>i.id===id);NV(id).v=v===''?'':Number(v);save('nilai');
+  const g=document.querySelector('.score[aria-label="Nilai '+id+'"]');
+  if(g&&it){const nv=v===''?null:Number(v);g.querySelectorAll('button').forEach((b,i)=>{const on=i===nv;b.className=on?'on '+scCls(i,Number(it.max)):'';b.setAttribute('aria-pressed',on);b.setAttribute('onclick',"setNil('"+id+"',"+(on?"''":i)+")")})}
+  clearTimeout(_nilT);_nilT=setTimeout(render,180)}
 
 // ---------- Catatan bukti TPKKP pada checkpoint terkait ----------
 const TPK={'II.1#1':'penelaahan','II.4#3':'program','VII.2#1':'rtm'};
@@ -950,7 +978,15 @@ const TABS=[
  ['cmp','Arsip & perbandingan',tabCmp,'Arsip dan perbandingan','Bandingkan capaian antar periode per sub-elemen; kunci audit yang sudah final.']];
 const NUMBERED=['ba','plan','nilai','temuan','hasil','lap'];
 let cur='ring';
-function go(t){cur=t;render();window.scrollTo(0,0)}
+const SKEL='<div class="skel" aria-hidden="true"><div></div><div></div><div></div><div></div></div>';
+let _goTok=0;
+function go(t){if(t===cur&&!document.querySelector('#main .skel')){window.scrollTo(0,0);return}
+  const tok=++_goTok;cur=t;
+  document.querySelectorAll('#nav button').forEach(b=>{const on=b.getAttribute('onclick')==="go('"+t+"')";b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  const tb=TABS.find(x=>x[0]===t);if(tb){$('#ttl').textContent=tb[3];$('#sub').textContent=tb[4]}
+  if(['plan','nilai','lap','temuan','ba'].includes(t))$('#main').innerHTML=SKEL;
+  window.scrollTo(0,0);
+  frame().then(()=>{if(tok===_goTok)return render().then(()=>window.scrollTo(0,0))})}
 function tabsFor(){return Store.role==='auditee'?TABS.filter(t=>t[0]==='temuan'):TABS}
 async function render(){const y=window.scrollY;const a=document.activeElement,id=a&&a.dataset&&a.dataset.p,k=a&&a.dataset&&a.dataset.k;
   const tabs=tabsFor();if(!tabs.find(t=>t[0]===cur))cur=tabs[0][0];const tb=tabs.find(t=>t[0]==cur),si=stepInfo();
@@ -960,7 +996,7 @@ async function render(){const y=window.scrollY;const a=document.activeElement,id
   const ix=S._index||[];$('#auditSel').innerHTML=ix.map(x=>`<option value="${x.id}" ${x.id===Store.cur()?'selected':''}>${esc(x.label)}${x.locked?' (final)':''}</option>`).join('');
   $('#who').textContent={admin:'Auditor',reader:'Pembaca',auditee:'Auditi'}[Store.role]||'';$('#btnOut').classList.toggle('hide',!Store.url());
   let html;try{html=await tb[2]()}catch(e){html='<div class="card err">'+esc(e.message)+'</div>'}
-  $('#main').innerHTML=html;window.scrollTo({top:y,behavior:'instant'});lockUI();
+  const mn=$('#main'),sw=mn.querySelector('.skel');mn.innerHTML=html;if(sw){mn.classList.remove('swap');void mn.offsetWidth;mn.classList.add('swap')}window.scrollTo({top:y,behavior:'instant'});lockUI();hydrateLazy();
   if(id){const el=document.querySelector(`[data-p="${id}"][data-k="${k}"]`);if(el&&el.tagName!=='SELECT'&&el.type!=='checkbox'){el.focus({preventScroll:true});try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}}}
 function lockUI(){const r=Store.role;const lk=isLocked();const bn=$('#lockbn');if(bn)bn.remove();
   if(lk){const d=document.createElement('div');d.id='lockbn';d.className='note';d.style.marginBottom='14px';d.innerHTML='<b>Audit ini sudah final dan terkunci.</b> Nilai, rencana, dan laporan tidak bisa diubah; tindak lanjut dan unduhan tetap aktif.';$('#main').prepend(d)}
@@ -969,6 +1005,7 @@ function lockUI(){const r=Store.role;const lk=isLocked();const bn=$('#lockbn');i
     const oc=el.getAttribute('onclick')||'';if(/export|dl\(|cmp|go\(|render|bukaKunci|nFilter|curEl/.test(oc)||el.tagName==='SUMMARY')return;
     if(r==='auditee'&&el.dataset.aud)return;if(r==='admin'&&lk&&(cur==='temuan'||/kunci|Kunci/.test(oc)))return;
     if(el.tagName==='SELECT'&&/cmp[AB]=|pilihAudit/.test(el.getAttribute('onchange')||''))return;if(el.id==='onlyChg'||el.type==='search')return;el.disabled=true})}
+['exportRA','exportBA','exportDoc','exportAny'].forEach(n=>{const f=window[n];if(typeof f==='function')window[n]=(...a)=>busy('Membuat dokumen…',()=>f(...a))});
 const dlg=$('#dlg');
 const TH=['light','dark','auto'],THL={light:'Terang',dark:'Gelap',auto:'Otomatis'};
 function applyTheme(){const t=document.documentElement.dataset.theme;const b=document.getElementById('btnTheme');if(b)b.textContent='Tema: '+THL[t]}
@@ -993,5 +1030,6 @@ applyTheme();
 new MutationObserver(()=>{const t=$('#sync').textContent,d=$('#sdot');d.className='dot '+(/GAGAL/i.test(t)?'err':/^tersimpan|cloud/i.test(t)?'on':'wait')}).observe($('#sync'),{childList:true,characterData:true,subtree:true});
 let idle;function bump(){clearTimeout(idle);if(Store.url())idle=setTimeout(()=>{try{sessionStorage.removeItem('smkp_key')}catch(e){}alert('Sesi berakhir karena 30 menit tidak aktif. Masuk lagi dengan kunci akses.');location.reload()},30*60*1000)}['click','keydown','input'].forEach(e=>document.addEventListener(e,bump));bump();
 if(Store.url()&&!Store.key()){$('#main').innerHTML='<div class="empty">Masukkan kunci akses untuk membuka data audit.</div>';App.cfg()}
-else load().then(()=>{$('#sync').textContent=Store.url()?'cloud':'mode lokal';render()}).catch(e=>{$('#main').innerHTML='<div class="card"><h2 class="err">Gagal memuat data</h2><p>'+esc(/auth|forbidden/.test(e.message)?'Kunci akses tidak dikenali.':e.message)+'</p><button class="btn" onclick="App.cfg()">Periksa koneksi</button></div>';if(/auth/.test(e.message))App.cfg('Kunci akses tidak dikenali. Periksa kembali.')});
+else{$('#main').innerHTML=SKEL;$('#sync').textContent=Store.url()?'memuat dari cloud…':'memuat…';}
+if(Store.url()&&!Store.key()){}else load().then(()=>{$('#sync').textContent=Store.url()?'cloud':'mode lokal';render()}).catch(e=>{$('#main').innerHTML='<div class="card"><h2 class="err">Gagal memuat data</h2><p>'+esc(/auth|forbidden/.test(e.message)?'Kunci akses tidak dikenali.':e.message)+'</p><button class="btn" onclick="App.cfg()">Periksa koneksi</button></div>';if(/auth/.test(e.message))App.cfg('Kunci akses tidak dikenali. Periksa kembali.')});
 </script></body></html>
