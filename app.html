@@ -208,7 +208,7 @@ const DEF={
  tindaklanjut:{},
  ofi:{items:[]},
  lap:{abbr:'',kodeWiup:'',jangkaIzin:'',studiKelayakan:'',margin:'std',logos:[],kantorPusat:'',alamat:'',izin:'',nomorIzin:'',komoditas:'',direktur:'',ktt:'',luas:'',pekerja:'',profilNarasi:'',latar1:'',latar2:'',periodeLaporan:'',kota:'',tglLaporan:'',tglRespon:'',respon1:'',respon2:'',respon3:'',operasional:[],produksi:[],peralatan:[],sarana:[],jamKerja:[],jamKerjaPer:'',karyawanPT:[],narasi:{I:'',II:'',III:'',IV:'',V:'',VI:'',VII:''},lampiranExtra:[],images:[]},
- plan:{batas:'',obj:{},areas:[],manpower:[],params:{e:0.05,wwcFrac:10,obsCover:30,obsMin:3,periodeTR:'12 bulan terakhir',mode:'standar',fill:1,on:{KS:0,FGD:0,UKUR:0},auditors:2,jam:6,unit:{TD:15,TR:20,WWC:6,OBS:8,KS:180,FGD:90,UKUR:20}},tgl:'',provinsi:'',jadwal:[],na:{},mo:{},oa:{},lib:{}}
+ plan:{batas:'',obj:{},areas:[],manpower:[],params:{e:0.05,wwcFrac:10,obsCover:30,obsMin:3,obsGrup:1,periodeTR:'12 bulan terakhir',mode:'standar',fill:1,on:{KS:0,FGD:0,UKUR:0},auditors:2,jam:6,unit:{TD:15,TR:20,WWC:6,OBS:8,KS:180,FGD:90,UKUR:20}},tgl:'',provinsi:'',jadwal:[],na:{},mo:{},oa:{},lib:{}}
 };
 let S={};
 
@@ -396,10 +396,15 @@ function strata(){const P=S.plan.manpower;return P.filter(x=>x.level!=='Pekerja'
 function totalMP(){return S.plan.manpower.reduce((s,x)=>s+(Number(x.jumlah)||0),0)||Number(S.ba.pekerja)||0}
 function samples(){
   const p=S.plan.params,ar=SMKP.rankArea(S.plan.areas.map(a=>Object.assign({},a,{rk:areaRisk(a)})).map(a=>Object.assign(a,{risiko:a.rk})));
-  const k=Math.min(ar.length,Math.max(p.obsMin,Math.ceil(ar.length*p.obsCover/100)));
+  const gk=a=>a.grup||'Tanpa kelompok',mg=Math.max(0,Number(p.obsGrup===undefined?1:p.obsGrup)||0),grp={};
+  ar.forEach(a=>{(grp[gk(a)]=grp[gk(a)]||[]).push(a)});
+  const guar=new Set();if(mg)Object.values(grp).forEach(g=>g.slice(0,mg).forEach(a=>guar.add(a)));
+  const k=Math.min(ar.length,Math.max(p.obsMin,Math.ceil(ar.length*p.obsCover/100),guar.size));
+  const pick=new Set(guar);for(const a of ar){if(pick.size>=k)break;pick.add(a)}
+  ar.forEach(a=>{a.g=gk(a);a.jam=guar.has(a)});
   const pengawas=strata(),nW=Math.max(pengawas.length,Math.ceil(pengawas.reduce((s,x)=>s+x.N,0)*p.wwcFrac/100));
   const alloc=SMKP.stratified(pengawas,nW),ks=SMKP.slovin(totalMP(),p.e);
-  return {obsAreas:ar.slice(0,k),allAreas:ar,wwc:alloc,nW:alloc.reduce((s,x)=>s+x.n,0),ks,N:totalMP(),p}}
+  return {obsAreas:ar.filter(a=>pick.has(a)),allAreas:ar,nGrup:Object.keys(grp).length,wwc:alloc,nW:alloc.reduce((s,x)=>s+x.n,0),ks,N:totalMP(),p}}
 function mPrio(c,m){if(m==='UKUR')return c.uji==='rec'?'O':c.uji?'S':'O';if(m==='TD'||m==='TR')return 'W';if(m==='WWC')return ['PEMAHAMAN','KOMUNIKASI','TUGAS'].includes(c.k)?'W':'S';if(m==='OBS')return c.k==='LAPANGAN'?'W':'S';return 'O'}
 function mDefault(c,m){if(m==='UKUR'&&c.uji==='rec')return false;const p=S.plan.params,pr=mPrio(c,m);if(p.mode==='lengkap')return true;if(pr==='W')return true;if(pr==='S')return p.mode==='standar';return p.mode!=='ringkas'&&!!p.on[m]}
 function mActive(it,i,c,m){const ov=S.plan.mo[it.id+'|'+i+'|'+m];return ov!=null?!!ov:mDefault(c,m)}
@@ -423,8 +428,8 @@ function areaRec(sm){const ob=new Set(sm.obsAreas.map(a=>a.nama));if(!sm.allArea
   const src=a=>{const t=S.ba.topRisk.filter(r=>r.area&&a.nama&&r.area.toLowerCase().includes(a.nama.toLowerCase()));const tr=S.ba.trend.lokasi.some(r=>r.t&&a.nama&&r.t.toLowerCase()===a.nama.toLowerCase());
     return [(a.risiko?'manual '+a.risiko:''),t.length?'top risk '+Math.max(...t.map(x=>x.nilai||0)):'',tr?'tren lokasi +5':''].filter(Boolean).join(', ')||'–'};
   return `<h3>Rekomendasi area observasi (nilai risiko tertinggi lebih dulu)</h3>
-  <p class="mu" style="margin-top:0">Nilai risiko area = yang tertinggi di antara nilai manual dan nilai Top Risk Berita Acara yang menyebut area itu, ditambah 5 bila area tercatat di tren lokasi kejadian. ${sm.obsAreas.length} area teratas dari ${sm.allAreas.length} direkomendasikan (cakupan ${S.plan.params.obsCover}%, minimal ${S.plan.params.obsMin}).</p>
-  <table><tr><th>#</th><th>Area</th><th>Nilai risiko</th><th>Sumber nilai</th><th>Rekomendasi</th></tr>${sm.allAreas.map((a,i)=>`<tr><td>${i+1}</td><td>${esc(a.nama)}${a.pelaksana&&a.pelaksana!=='IUP'?' <span class="mu">['+esc(a.pelaksana)+']</span>':''}</td><td>${a.rk}</td><td class="mu">${src(S.plan.areas.find(x=>x.nama===a.nama)||{})}</td><td class="${ob.has(a.nama)?'ok':'mu'}">${ob.has(a.nama)?'Observasi':'Cadangan'}</td></tr>`).join('')}</table>`}
+  <p class="mu" style="margin-top:0">Nilai risiko area = yang tertinggi di antara nilai manual dan nilai Top Risk Berita Acara yang menyebut area itu, ditambah 5 bila area tercatat di tren lokasi kejadian. ${sm.obsAreas.length} dari ${sm.allAreas.length} area direkomendasikan (cakupan ${S.plan.params.obsCover}%, minimal ${S.plan.params.obsMin}). Pemilihan berjenjang: tiap kelompok area (${sm.nGrup} kelompok) mendapat sedikitnya ${S.plan.params.obsGrup===undefined?1:S.plan.params.obsGrup} area dengan risiko tertinggi di kelompoknya, sisa kuota diisi area berisiko tertinggi dari seluruh kelompok.</p>
+  <table><tr><th>#</th><th>Area</th><th>Kelompok</th><th>Nilai risiko</th><th>Sumber nilai</th><th>Rekomendasi</th></tr>${sm.allAreas.map((a,i)=>`<tr><td>${i+1}</td><td>${esc(a.nama)}${a.pelaksana&&a.pelaksana!=='IUP'?' <span class="mu">['+esc(a.pelaksana)+']</span>':''}</td><td class="mu">${esc(a.g)}</td><td>${a.rk}</td><td class="mu">${src(S.plan.areas.find(x=>x.nama===a.nama)||{})}</td><td class="${ob.has(a.nama)?'ok':'mu'}">${ob.has(a.nama)?(a.jam?'Observasi (wakil kelompok)':'Observasi'):'Cadangan'}</td></tr>`).join('')}</table>`}
 function capHTML(sm,md){const p=S.plan.params,w=workload(sm),days=md?md.tahap2:0,cap=days*p.jam,over=cap&&w.total>cap,pc=cap?Math.min(100,w.total/cap*100):0;
   const lab={TD:'Tinjauan dokumen',TR:'Tinjauan rekaman',WWC:'Wawancara',OBS:'Observasi',KS:'Kuesioner',FGD:'FGD',UKUR:'Uji empiris'};
   return modeCmp(sm,md)+`<h3>Prioritas metode dan beban kerja</h3>
@@ -576,7 +581,7 @@ function tabPlan(){
   ${listTable('plan','areas',[{h:'Area',f:'nama',re:1},{h:'Kelompok',f:'grup',inh:1,dl:['Area Mining','Area Office','Area Workshop','Area Warehouse','Area Fasilitas']},{h:'Pelaksana',f:'pelaksana',inh:1,dl:['IUP']},{h:'Risiko manual (1–25)',f:'risiko',t:'n',re:1},{h:'Risiko terpakai',f:'x',ro:1}],'Area',{nama:'',grup:'Area Mining',pelaksana:'IUP',risiko:0,x:''}).replace(/<td><input data-p="areas\.(\d+)\.x"[^>]*><\/td>/g,(m,i)=>`<td>${areaRisk(pl.areas[i])}</td>`)}
   <h3>Manpower: pengawas per level × departemen</h3><p class="mu">Dasar wawancara (stratified). Baris level "Pekerja" dipakai untuk populasi kuesioner.</p>
   ${listTable('plan','manpower',[{h:'Departemen',f:'dept',re:1,inh:1},{h:'Perusahaan',f:'pt',inh:1,dl:['IUP']},{h:'Level',f:'level',sel:LEVEL,re:1},{h:'Jumlah',f:'jumlah',t:'n',re:1}],'Strata',{dept:'',pt:'IUP',level:'Pengawas Operasional',jumlah:0})}
-  <h3>Parameter sampling</h3><div class="g2">${F('Margin error Slovin (e)','plan','params.e','n','step="0.01"')}${F('Wawancara: % pengawas (min 1/strata)','plan','params.wwcFrac','n','data-re="1"')}${F('Observasi: % area (risiko tertinggi dahulu)','plan','params.obsCover','n','data-re="1"')}${F('Observasi: minimal area','plan','params.obsMin','n','data-re="1"')}${F('Periode rekaman','plan','params.periodeTR')}</div>
+  <h3>Parameter sampling</h3><div class="g2">${F('Margin error Slovin (e)','plan','params.e','n','step="0.01"')}${F('Wawancara: % pengawas (min 1/strata)','plan','params.wwcFrac','n','data-re="1"')}${F('Observasi: % area (risiko tertinggi dahulu)','plan','params.obsCover','n','data-re="1"')}${F('Observasi: minimal area','plan','params.obsMin','n','data-re="1"')}${F('Observasi: minimal area per kelompok (0 = nonaktif)','plan','params.obsGrup','n','data-re="1" min="0"')}${F('Periode rekaman','plan','params.periodeTR')}</div>
   ${capHTML(sm,md)}${md?`<p>Waktu audit: <b>${md.total}</b> hari (Tahap I ${md.tahap1}, Tahap II ${md.tahap2}) – dari Berita Acara.</p>`:''}</div>
   ${objCard()}
   ${jadwalHTML()}
