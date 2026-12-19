@@ -188,7 +188,7 @@ const Store={
     if(this.url()){const r=await this.call({a:'get',key:k});return r.value?JSON.parse(r.value):null}
     try{const v=localStorage.getItem('smkp:'+k);return v?JSON.parse(v):null}catch(e){return null}},
   async mget0(keys){
-    if(this.url()){const r=await this.call({a:'mget',keys});const o={};keys.forEach(k=>{o[k]=r.values&&r.values[k]?JSON.parse(r.values[k]):null});return o}
+    if(this.url()&&!this.noMget){let r;try{r=await this.call({a:'mget',keys})}catch(e){if(e.message!=='action')throw e;this.noMget=true}if(r){const o={};keys.forEach(k=>{o[k]=r.values&&r.values[k]?JSON.parse(r.values[k]):null});return o}}
     const o={};for(const k of keys)o[k]=await this.get0(k);return o},
   async set0(k,v){
     if(this.url()){await this.call({a:'set',key:k,value:v});return}
