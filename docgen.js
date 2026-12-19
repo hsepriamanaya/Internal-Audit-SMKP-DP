@@ -295,6 +295,13 @@ function beritaAcara(d){
   out.push(p(`Data Audit Internal SMKP ${co} Tahun ${d.thn}`,{b:true,before:120,keepNext:true}));
   {const a=b.auditLalu,w=[600,W-600-3600,3600],pc=v=>v===''||v==null?'':v+'%';out.push(tbl([hdr(['No','Data Audit Internal','Keterangan'],w),
     ...[['Capaian nilai audit',pc(a.nilai)],['Status penyelesaian tindak lanjut audit untuk ketidaksesuaian kategori kritikal',pc(a.kritikal)],['Status penyelesaian tindak lanjut audit untuk ketidaksesuaian kategori mayor',pc(a.mayor)],['Status penyelesaian tindak lanjut audit untuk ketidaksesuaian kategori minor',pc(a.minor)],['Catatan hasil evaluasi dari instansi pembina sektor',a.catatan||'']].map((x,i)=>row([i+1,x[0],x[1]],w,[{al:CT}]))],w),p('',{after:60}))}
+  {const jb=(runs,last)=>new Paragraph({alignment:AlignmentType.BOTH,indent:{left:720,hanging:360},spacing:{after:last?120:60,line:276},children:[r('•\t'),...runs]});
+   out.push(new Paragraph({alignment:AlignmentType.BOTH,spacing:{before:120,after:80,line:276},keepNext:true,children:[r('Masukan dari Pemangku Kepentingan yang perlu diperhatikan, antara lain namun tidak terbatas kepada:')]}),
+    jb([r('Perintah, Larangan, Petunjuk dari Inspektur Tambang yang dituliskan di Buku Tambang')]),
+    jb([r('Masukan dari Kegiatan Pembinaan dari Direktorat Teknik dan Lingkungan Mineral dan Batubara, seperti Verifikasi Audit Internal SMKP '+d.thn+', Verifikasi Penilaian Prestasi Pengelolaan Keselamatan Pertambangan '+d.thn+', dan lainnya')]),
+    jb([r('Masukan dari Komite Keselamatan Pertambangan')]),
+    jb([r('Masukan dari top management '+co)]),
+    jb([r('Evaluasi terhadap '),r('Trend',{italics:true}),r(' Pengaduan dari Masyarakat')],true))}
   out.push(p(`Daftar Masukan Pemangku Kepentingan terkait Audit Internal SMKP berdasarkan Komunikasi dan Konsultasi Risiko yang dilakukan ${co} Tahun ${d.thn}`,{b:true,before:120,keepNext:true}),...listT('Masukan dari Pemangku Kepentingan',b.masukan||[],'t'));
   out.push(h2('Penyiapan Dokumen Kerja'),p('Tim Audit Internal Sistem Manajemen Keselamatan Pertambangan menyiapkan dokumen kerja yang diperlukan untuk rujukan dan untuk merekam pelaksanaan audit internal. Dokumen kerja tersebut mencakup hal-hal sebagai berikut:',{al:AlignmentType.JUSTIFIED}));
   [`Rencana sampling yang dimuat pada Formulir Rencana Audit ${co}`,'Kriteria audit yaitu Lampiran II Keputusan Direktur Jenderal Mineral dan Batubara Nomor 185.K/37.04/DJB/2019','Perangkat penunjang pengambilan data sesuai kebutuhan audit seperti: daftar pertanyaan wawancara terstruktur, daftar periksa observasi objek audit, kuesioner audit','Formulir pendokumentasian hasil audit, antara lain:'].forEach((x,i)=>out.push(p((i+1)+'. '+x,{ind:400,after:30})));
