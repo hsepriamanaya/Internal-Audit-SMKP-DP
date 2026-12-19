@@ -168,14 +168,22 @@ const Store={
   url(){try{return localStorage.getItem('smkp_url')||window.SMKP_DEFAULT_URL||''}catch(e){return window.SMKP_DEFAULT_URL||''}},
   key(){try{return sessionStorage.getItem('smkp_key')||''}catch(e){return''}},
   // nilai JSON besar dipecah ke beberapa sel (batas 45k karakter per sel)
-  async get(k){const v=await this.get0(k);return v&&v.__ch?this.join(k,v):v},
-  async mget(keys){const o=await this.mget0(keys),big=keys.filter(k=>o[k]&&o[k].__ch);
+  async get(k){this.forget(k);const v=await this.get0(k);return v&&v.__ch?this.join(k,v):v},
+  async mget(keys){keys.forEach(k=>this.forget(k));const o=await this.mget0(keys),big=keys.filter(k=>o[k]&&o[k].__ch);
     if(big.length){const ps=[];big.forEach(k=>{for(let j=0;j<o[k].__ch;j++)ps.push(k+'~p'+j)});const m=await this.mget0(ps);
       big.forEach(k=>{let t='';for(let j=0;j<o[k].__ch;j++)t+=m[k+'~p'+j]||'';try{o[k]=JSON.parse(t)}catch(e){o[k]=null}})}return o},
   async join(k,v){let t='';for(let j=0;j<v.__ch;j++)t+=(await this.get0(k+'~p'+j))||'';try{return JSON.parse(t)}catch(e){return null}},
+  _w:{},
   async set(k,v){const t=JSON.stringify(v);
     if(t.length<=30000){await this.set0(k,v);return}
-    const n=Math.ceil(t.length/30000);for(let j=0;j<n;j++)await this.set0(k+'~p'+j,t.slice(j*30000,(j+1)*30000));await this.set0(k,{__ch:n})},
+    const n=Math.ceil(t.length/30000),it=[];
+    for(let j=0;j<n;j++){const kk=k+'~p'+j,p=t.slice(j*30000,(j+1)*30000);if(this._w[kk]!==p)it.push({key:kk,value:p,_p:p})}
+    it.push({key:k,value:{__ch:n}});
+    if(this.url()&&it.length>1&&!this.noMset){
+      try{await this.call({a:'mset',items:it.map(x=>({key:x.key,value:x.value}))});it.forEach(x=>{if(x._p!==undefined)this._w[x.key]=x._p});return}
+      catch(e){if(e.message!=='action')throw e;this.noMset=true}}
+    for(const x of it){await this.set0(x.key,x.value);if(x._p!==undefined)this._w[x.key]=x._p}},
+  forget(k){for(const x in this._w)if(x.indexOf(k+'~p')===0)delete this._w[x]},
   async get0(k){
     if(this.url()){const r=await this.call({a:'get',key:k});return r.value?JSON.parse(r.value):null}
     try{const v=localStorage.getItem('smkp:'+k);return v?JSON.parse(v):null}catch(e){return null}},
@@ -187,8 +195,9 @@ const Store={
     try{localStorage.setItem('smkp:'+k,JSON.stringify(v))}catch(e){}},
   async call(b,n){if(n)return this.call0(b,n);Busy.start('Menghubungi cloud…');try{return await this.call0(b,0)}finally{Busy.end()}},
   async call0(b,n){n=n||0;b.k=this.key();
-    try{const r=await fetch(this.url(),{method:'POST',body:JSON.stringify(b)});const j=await r.json();if(!j.ok){if(j.err==='auth'||j.err==='forbidden'||j.err==='readonly'){n=9;}throw new Error(j.err)}if(j.role)this.role=j.role;return j}
-    catch(e){if(n<2&&!/^(auth|forbidden|readonly)$/.test(e.message)){await new Promise(r=>setTimeout(r,1500));return this.call0(b,n+1)}throw e}}
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),b.a==='mset'?60000:30000);
+    try{const r=await fetch(this.url(),{method:'POST',body:JSON.stringify(b),signal:ac.signal}).finally(()=>clearTimeout(tm));const j=await r.json();if(!j.ok){if(j.err==='auth'||j.err==='forbidden'||j.err==='readonly'){n=9;}throw new Error(j.err)}if(j.role)this.role=j.role;return j}
+    catch(e){if(e.name==='AbortError')e=new Error('waktu habis (server Apps Script lambat)');if(n<2&&!/^(auth|forbidden|readonly|action|locked|too_big)$/.test(e.message)){await new Promise(r=>setTimeout(r,1500));return this.call0(b,n+1)}throw e}}
 };
 const $=(s,r)=>(r||document).querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -227,6 +236,7 @@ const K=k=>Store.cur()+'/'+k;
 async function load(){
   const ks=Object.keys(DEF).filter(k=>k!=='tindaklanjut'),keys=['index','connections',...ks.map(K),K('tl_auditi'),K('tl_verif')];
   const m=await Store.mget(keys);
+  ks.forEach(k=>{base[k]=H(JSON.stringify(m[K(k)]||null))});base.tindaklanjut=H(JSON.stringify([m[K('tl_auditi')]||{},m[K('tl_verif')]||{}]));
   ks.forEach(k=>{S[k]=Object.assign(JSON.parse(JSON.stringify(DEF[k])),m[K(k)]||{})});
   {const d=DEF.plan.params,pp=S.plan.params||{};S.plan.params=Object.assign({},d,pp,{on:Object.assign({},d.on,pp.on||{}),unit:Object.assign({},d.unit,pp.unit||{})});S.plan.mo=S.plan.mo||{};S.plan.jadwal=S.plan.jadwal||[];S.plan.oa=S.plan.oa||{};S.plan.lib=S.plan.lib||{};S.plan.obj=S.plan.obj||{};S.ba.nas=Object.assign({fr:0,sr:0,asr:0,mfr:0},S.ba.nas||{});if(!S.ba.faktor)S.ba.faktor=[0,0,0,0,0,0,0];S.ba.tpkkp=Object.assign({url:'',terakhir:'',data:null},S.ba.tpkkp||{});S.plan.pel=S.plan.pel||{};{const sv=m[K('ba')]||{};if(!sv.edaran&&window.EDARAN){const y=((S.ba.periode||'').match(/20\d\d/g)||[]).pop();S.ba.edaran=EDARAN.versi[y]?y:EDARAN.terbaru;if(!sv.batasLapor)S.ba.batasLapor=EDARAN.versi[S.ba.edaran].batasLapor}}}
   await lapLoad().catch(e=>toast('Gambar laporan gagal dimuat: '+e.message));
@@ -238,7 +248,7 @@ async function lapSave(){const L=S.lap,core=Object.assign({},L);
   for(const f of ['images','logos']){core[f]=[];for(const g of (L[f]||[])){const id=imgId(g),n=Math.ceil(g.dataUrl.length/CH);
     if(!g._s){for(let j=0;j<n;j++)await Store.set(K('im_'+id+'_'+j),g.dataUrl.slice(j*CH,(j+1)*CH));g._s=1}
     const {dataUrl,_s,...meta}=g;meta.n=n;core[f].push(meta)}}
-  await Store.set(K('lap'),core)}
+  await Store.set(K('lap'),core);base.lap=H(JSON.stringify(core))}
 async function lapLoad(){const L=S.lap,ks=[];
   for(const f of ['images','logos'])for(const g of (L[f]||[])){if(g.dataUrl||!g.id)continue;for(let j=0;j<(g.n||1);j++)ks.push(K('im_'+g.id+'_'+j))}
   const m=ks.length?await Store.mget(ks):{};
@@ -247,16 +257,36 @@ const pend={};
 function isLocked(){const x=(S._index||[]).find(i=>i.id===Store.cur());return !!(x&&x.locked)}
 const dirty={};
 function stamp(){const d=new Date();return d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace('.',':')}
-function save(k){if(Store.role==='reader')return;dirty[k]=1;$('#sync').textContent='menyimpan…';clearTimeout(pend[k]);pend[k]=setTimeout(()=>doSave(k),600)}
-async function doSave(k){try{
+const base={},ver={};
+function H(t){let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return t.length+':'+h}
+const DR=k=>'smkp:dr:'+Store.cur()+':'+k;
+function draftVal(k){if(k==='lap'){const {images,logos,...r}=S.lap;return r}return S[k]}
+function drWrite(k){try{localStorage.setItem(DR(k),JSON.stringify({t:Date.now(),base:base[k]||'',v:draftVal(k)}))}catch(e){}}
+function drDel(k){try{localStorage.removeItem(DR(k))}catch(e){}}
+const _dr={};
+function save(k){if(Store.role==='reader')return;dirty[k]=1;ver[k]=(ver[k]||0)+1;$('#sync').textContent='menyimpan…';
+  clearTimeout(_dr[k]);_dr[k]=setTimeout(()=>drWrite(k),250);
+  clearTimeout(pend[k]);pend[k]=setTimeout(()=>doSave(k),600)}
+async function doSave(k){const v0=ver[k]||0;try{
   if(k==='tindaklanjut'){const a={},v={};for(const id in S.tindaklanjut){const {verif,...r}=S.tindaklanjut[id];a[id]=r;if(verif)v[id]=verif}
-    await Store.set(K('tl_auditi'),a);if(Store.role!=='auditee')await Store.set(K('tl_verif'),v)}
+    await Store.set(K('tl_auditi'),a);if(Store.role!=='auditee')await Store.set(K('tl_verif'),v);base[k]=H(JSON.stringify([a,v]))}
   else if(k==='lap'){if(Store.role!=='auditee'&&!isLocked())await lapSave()}
-  else{if(Store.role!=='auditee'&&!isLocked())await Store.set(K(k),S[k])}
-  delete dirty[k];if(!Object.keys(dirty).length)$('#sync').textContent='tersimpan '+stamp()+(Store.url()?' (cloud)':' (lokal)')}
-  catch(e){$('#sync').textContent='GAGAL simpan';toast('Gagal menyimpan: '+(e.message==='locked'?'audit sudah dikunci':e.message)+'. Perubahan tetap di layar; coba "Simpan sekarang".')}}
+  else{if(Store.role!=='auditee'&&!isLocked()){const t=JSON.stringify(S[k]);await Store.set(K(k),S[k]);base[k]=H(t)}}
+  if((ver[k]||0)===v0){delete dirty[k];clearTimeout(_dr[k]);drDel(k)}
+  if(!Object.keys(dirty).length)$('#sync').textContent='tersimpan '+stamp()+(Store.url()?' (cloud)':' (lokal)')}
+  catch(e){drWrite(k);$('#sync').textContent='GAGAL simpan (cadangan di perangkat ini)';toast('Gagal menyimpan: '+(e.message==='locked'?'audit sudah dikunci':e.message)+'. Perubahan diamankan di perangkat ini; coba "Simpan sekarang".')}}
+function checkDrafts(){if(Store.role==='reader'||Store.role==='auditee'||isLocked())return false;
+  const ok=[],cf=[];
+  for(const k of Object.keys(DEF)){if(k==='tindaklanjut')continue;let r;try{r=JSON.parse(localStorage.getItem(DR(k))||'null')}catch(e){r=null}
+    if(!r)continue;const same=H(JSON.stringify(draftVal(k)))===H(JSON.stringify(r.v));if(same){drDel(k);continue}
+    (r.base===base[k]?ok:cf).push({k,r})}
+  let ch=false;const apply=x=>{if(x.k==='lap')Object.assign(S.lap,x.r.v);else S[x.k]=x.r.v;save(x.k);ch=true};
+  const nm=a=>a.map(x=>x.k).join(', '),wk=a=>new Date(a[0].r.t).toLocaleString('id-ID');
+  if(ok.length){if(confirm('Ditemukan perubahan yang belum sempat tersimpan ke cloud (bagian: '+nm(ok)+', dibuat '+wk(ok)+').\n\nOK = pulihkan perubahan itu.\nBatal = buang cadangan.'))ok.forEach(apply);else ok.forEach(x=>drDel(x.k))}
+  if(cf.length){if(confirm('Bagian '+nm(cf)+' di cloud sudah berubah setelah cadangan di perangkat ini dibuat (kemungkinan diubah dari perangkat lain).\n\nOK = timpa cloud dengan cadangan perangkat ini.\nBatal = pakai data cloud dan buang cadangan.'))cf.forEach(apply);else cf.forEach(x=>drDel(x.k))}
+  return ch}
 function flush(){const ks=Object.keys(dirty);if(!ks.length){toast('Semua perubahan sudah tersimpan');return}ks.forEach(k=>{clearTimeout(pend[k]);doSave(k)})}
-window.addEventListener('beforeunload',e=>{if(Object.keys(dirty).length){Object.keys(dirty).forEach(k=>{clearTimeout(pend[k]);doSave(k)});e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(Object.keys(dirty).length){Object.keys(dirty).forEach(k=>{clearTimeout(_dr[k]);drWrite(k)});Object.keys(dirty).forEach(k=>{clearTimeout(pend[k]);doSave(k)});e.preventDefault();e.returnValue=''}});
 // ---------- helpers form ----------
 function bind(path,k,type){return `data-p="${path}" data-k="${k}" ${type?`data-t="${type}"`:''}`}
 function getp(o,p){return p.split('.').reduce((a,c)=>a==null?a:a[c],o)}
@@ -1041,5 +1071,5 @@ new MutationObserver(()=>{const t=$('#sync').textContent,d=$('#sdot');d.classNam
 let idle;function bump(){clearTimeout(idle);if(Store.url())idle=setTimeout(()=>{try{sessionStorage.removeItem('smkp_key')}catch(e){}alert('Sesi berakhir karena 30 menit tidak aktif. Masuk lagi dengan kunci akses.');location.reload()},30*60*1000)}['click','keydown','input'].forEach(e=>document.addEventListener(e,bump));bump();
 if(Store.url()&&!Store.key()){$('#main').innerHTML='<div class="empty">Masukkan kunci akses untuk membuka data audit.</div>';App.cfg()}
 else{$('#main').innerHTML=SKEL;$('#sync').textContent=Store.url()?'memuat dari cloud…':'memuat…';}
-if(Store.url()&&!Store.key()){}else load().then(()=>{$('#sync').textContent=Store.url()?'cloud':'mode lokal';render()}).catch(e=>{$('#main').innerHTML='<div class="card"><h2 class="err">Gagal memuat data</h2><p>'+esc(/auth|forbidden/.test(e.message)?'Kunci akses tidak dikenali.':e.message)+'</p><button class="btn" onclick="App.cfg()">Periksa koneksi</button></div>';if(/auth/.test(e.message))App.cfg('Kunci akses tidak dikenali. Periksa kembali.')});
+if(Store.url()&&!Store.key()){}else load().then(()=>{$('#sync').textContent=Store.url()?'cloud':'mode lokal';checkDrafts();render()}).catch(e=>{$('#main').innerHTML='<div class="card"><h2 class="err">Gagal memuat data</h2><p>'+esc(/auth|forbidden/.test(e.message)?'Kunci akses tidak dikenali.':e.message)+'</p><button class="btn" onclick="App.cfg()">Periksa koneksi</button></div>';if(/auth/.test(e.message))App.cfg('Kunci akses tidak dikenali. Periksa kembali.')});
 </script></body></html>
