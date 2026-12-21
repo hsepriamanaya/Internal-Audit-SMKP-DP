@@ -217,7 +217,7 @@ const DEF={
  tindaklanjut:{},
  ofi:{items:[]},
  lap:{abbr:'',kodeWiup:'',jangkaIzin:'',studiKelayakan:'',margin:'std',logos:[],kantorPusat:'',alamat:'',izin:'',nomorIzin:'',komoditas:'',direktur:'',ktt:'',luas:'',pekerja:'',profilNarasi:'',latar1:'',latar2:'',periodeLaporan:'',kota:'',tglLaporan:'',tglRespon:'',respon1:'',respon2:'',respon3:'',operasional:[],produksi:[],peralatan:[],sarana:[],jamKerja:[],jamKerjaPer:'',karyawanPT:[],narasi:{I:'',II:'',III:'',IV:'',V:'',VI:'',VII:''},lampiranExtra:[],images:[]},
- plan:{batas:'',obj:{},areas:[],manpower:[],params:{e:0.05,wwcFrac:10,obsCover:30,obsMin:3,obsGrup:1,periodeTR:'12 bulan terakhir',mode:'standar',fill:1,on:{KS:0,FGD:0,UKUR:0},auditors:2,jam:6,unit:{TD:15,TR:20,WWC:6,OBS:8,KS:180,FGD:90,UKUR:20}},tgl:'',provinsi:'',jadwal:[],na:{},mo:{},oa:{},lib:{}}
+ plan:{batas:'',obj:{},areas:[],manpower:[],params:{e:0.05,wwcFrac:10,obsCover:30,obsMin:3,obsGrup:1,pack:1,periodeTR:'12 bulan terakhir',mode:'standar',fill:1,on:{KS:0,FGD:0,UKUR:0},auditors:2,jam:6,unit:{TD:15,TR:20,WWC:6,OBS:8,KS:180,FGD:90,UKUR:20}},tgl:'',provinsi:'',jadwal:[],na:{},mo:{},oa:{},lib:{}}
 };
 let S={};
 
@@ -515,6 +515,9 @@ function jSig(){const p=S.plan.params,md=SMKP.mandays(MANDAY,Number(S.ba.pekerja
   return {'Jumlah auditor':nAud(),'Nama tim auditor':auditorNames().join(', '),'Mandays Tahap II':md?md.tahap2:0,'Tanggal mulai':S.plan.tgl||'','Mode sampel':p.mode,'Jam efektif per hari':p.jam,'Metode opsional':['KS','FGD','UKUR'].filter(m=>p.on[m]).join(', ')||'tidak ada','Metode aktif (jumlah checkpoint)':Object.values(workload(samples()).cnt).join('/'),'Cakupan observasi':p.obsCover+'% min '+p.obsMin,'Jumlah area':S.plan.areas.length,'Jumlah departemen':new Set(S.plan.manpower.map(x=>(x.dept||'').trim()).filter(Boolean)).size}}
 function jStale(){if(!S.plan.jadwal.length||!S.plan.jsig)return '';const a=S.plan.jsig,b=jSig(),d=Object.keys(b).filter(k=>String(a[k])!==String(b[k]));if(!d.length)return '';
   return `<div class="note" style="border-left:4px solid #c9a227;margin:8px 0"><b>Jadwal belum mengikuti perubahan terbaru.</b> ${d.map(k=>k+': '+esc(a[k])+' → '+esc(b[k])).join('; ')}.<div class="row" style="margin:6px 0 0"><button class="btn" onclick="genJadwal()">Susun ulang otomatis</button><span class="mu">Susun ulang menimpa perubahan manual pada jadwal.</span></div></div>`}
+function tundaHTML(){const t=S.plan.jtunda||[];if(!t.length||!S.plan.jadwal.length)return '';
+  return `<div class="note" style="border-left:4px solid #b4442a;margin:8px 0"><b>${t.length} kegiatan belum masuk jadwal</b> (urutan terendah dalam prioritas risiko):<ul style="margin:6px 0 6px 18px">${t.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>
+  <span class="mu">Tanpa menambah hari atau auditor: matikan satu atau dua metode opsional, ubah mode sampel ke Ringkas, kurangi cakupan observasi, atau tambahkan baris manual di tabel jadwal (dua kegiatan boleh digabung pada satu sesi).</span></div>`}
 function genJadwal(){const md=SMKP.mandays(MANDAY,Number(S.ba.pekerja)||0,S.ba.kelas,faktorPct());
   if(!md){toast('Isi jumlah pekerja di Berita Acara dulu');return}if(!S.plan.tgl){toast('Isi tanggal mulai Tahap II dulu');return}
   const au=auditorNames(),T=calDays(md),tdIds=metodeIds(['TD','TR']),wwIds=metodeIds(['WWC']);
@@ -524,13 +527,20 @@ function genJadwal(){const md=SMKP.mandays(MANDAY,Number(S.ba.pekerja)||0,S.ba.k
   if(S.plan.params.fill){const N=sm.allAreas.length,free=(T-1)*2*au.length-Math.max(1,depts.length);if(N&&free>sm.obsAreas.length){const k=Math.min(N,free);S.plan.params.obsCover=Math.min(100,Math.max(S.plan.params.obsCover,Math.round((k-0.5)/N*10000)/100));sm=samples();fillMsg=' Cakupan observasi dinaikkan ke '+sm.obsAreas.length+' dari '+N+' area.'}}
   MASTER.filter(i=>!S.plan.na[i.id]&&i.cp.some((c,k)=>c.m.includes('OBS')&&mActive(i,k,c,'OBS'))).forEach(it=>obsAreasFor(it,sm).forEach(a=>(byArea[a.nama]=byArea[a.nama]||[]).push(it.id)));
   const ukIds=metodeIds(['UKUR']);
-  const q=[...(depts.length?depts:['seluruh departemen']).map(d=>'Office – '+d+(tdIds.length?'\nTinjauan Dokumen dan Rekaman\nElemen : '+idsCompact(tdIds):'')+(wwIds.length&&(stratDept.has(d)||!depts.length)?'\nWawancara\nElemen : '+idsCompact(wwIds):'')),
-    ...(ukIds.length?['Uji empiris\nElemen : '+idsCompact(ukIds)]:[]),
-    ...sm.allAreas.filter(a=>byArea[a.nama]).map(a=>(a.grup?a.grup+' ':'Area ')+'('+a.nama+(a.pelaksana&&a.pelaksana!=='IUP'?' – '+a.pelaksana:'')+')\nObservasi\nElemen : '+idsCompact(byArea[a.nama]))];
+  const qO=[...(depts.length?depts:['seluruh departemen']).map(d=>'Office – '+d+(tdIds.length?'\nTinjauan Dokumen dan Rekaman\nElemen : '+idsCompact(tdIds):'')+(wwIds.length&&(stratDept.has(d)||!depts.length)?'\nWawancara\nElemen : '+idsCompact(wwIds):'')),
+    ...(ukIds.length?['Uji empiris\nElemen : '+idsCompact(ukIds)]:[])];
+  const nmA=a=>a.nama+(a.pelaksana&&a.pelaksana!=='IUP'?' – '+a.pelaksana:'');
+  let AE=sm.allAreas.filter(a=>byArea[a.nama]).map(a=>({g:a.grup||'Area',n:[nmA(a)],ids:[...byArea[a.nama]]}));
+  AE=[...AE.filter((x,k)=>sm.allAreas.find(a=>nmA(a)===x.n[0]).jam),...AE.filter(x=>!sm.allAreas.find(a=>nmA(a)===x.n[0]).jam)];
+  const slots=(T-1)*2*au.length;let packed=0;
+  if(S.plan.params.pack!==0&&qO.length+AE.length>slots){
+    for(const cap of [2,3]){let go=true;while(go&&qO.length+AE.length>slots){go=false;
+      for(let a=AE.length-1;a>0&&!go;a--)for(let b=a-1;b>=0;b--)if(AE[b].g===AE[a].g&&AE[b].n.length+AE[a].n.length<=cap){AE[b].n.push(...AE[a].n);AE[b].ids=[...new Set([...AE[b].ids,...AE[a].ids])];AE.splice(a,1);packed++;go=true;break}}}}
+  const q=[...qO,...AE.map(x=>x.g+' ('+x.n.join(' dan ')+')\nObservasi\nElemen : '+idsCompact(x.ids))];
   const rows=[];let n=0;
   for(let h=1;h<T;h++){for(const sl of [['P',h===1?'09.00 s.d 12.00':'08.00 s.d 12.00'],['S','13.00 s.d 16.00']])for(const a of au){if(n<q.length)rows.push({h,s:sl[0],w:sl[1],k:q[n++],a})}}
   const L=Math.max(1,...rows.map(r=>r.h))+1;rows.push({h:L,s:'P',w:'08.00 s.d 12.00',k:'Penyusunan temuan dan kesimpulan audit',a:'Seluruh Anggota Tim'},{h:L,s:'S',w:'13.00 s.d 15.00',k:'Pelaksanaan Rapat Penutupan',a:'Seluruh Anggota Tim'});
-  S.plan.jadwal=rows;S.plan.jsig=jSig();save('plan');render();toast(fillMsg+(n<q.length?(q.length-n)+' kegiatan tidak muat dalam '+(T-1)+' hari kerja lapangan; tambah auditor atau hari.':'Susunan kegiatan dibuat: '+L+' hari terpakai dari '+T+' hari kalender (mandays Tahap II ÷ auditor).'))}
+  S.plan.jtunda=q.slice(n).map(x=>(l=>l[0]+(l[1]&&!/^Elemen/.test(l[1])?' – '+l[1]:''))(x.split('\n')));S.plan.jadwal=rows;S.plan.jsig=jSig();save('plan');render();toast(fillMsg+(packed?packed+' area digabung per sesi agar muat. ':'')+(n<q.length?(q.length-n)+' kegiatan masih belum masuk jadwal (lihat daftar di bawah tombol).':'Susunan kegiatan dibuat: '+L+' hari terpakai dari '+T+' hari kalender (mandays Tahap II ÷ auditor).'))}
 function tglID(x){if(!x)return '';const m=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],d=new Date(x+'T00:00:00');return isNaN(d)?x:d.getDate()+' '+m[d.getMonth()]+' '+d.getFullYear()}
 function batasWarn(){const b=S.ba.batasLapor;if(!b)return '';const T=Math.max(0,...(S.plan.jadwal||[]).map(r=>Number(r.h)||0));let last='';if(T&&S.plan.tgl){const md=SMKP.mandays(MANDAY,Number(S.ba.pekerja)||0,S.ba.kelas,faktorPct()),d=md?hariKerja(Math.max(T,1)):[];last=d[T-1]||''}
   if(!last)return `<p class="mu">Batas penyampaian laporan ke Kepala Inspektur Tambang: <b>${esc(tglID(b))}</b>.</p>`;
@@ -539,8 +549,9 @@ function batasWarn(){const b=S.ba.batasLapor;if(!b)return '';const T=Math.max(0,
 function jadwalHTML(){const pl=S.plan,md=SMKP.mandays(MANDAY,Number(S.ba.pekerja)||0,S.ba.kelas,faktorPct());
   return `<div class="card"><h2>Susunan kegiatan pelaksanaan audit</h2><p class="mu">Isi tanggal mulai Tahap II lalu susun otomatis: departemen untuk tinjauan dokumen dan area berisiko tertinggi untuk observasi dibagi ke auditor per sesi. Hasilnya bisa diubah baris demi baris.</p>
   <div class="g2">${F('Tanggal mulai Tahap II','plan','tgl','d','data-re="1"')}${F('Provinsi (untuk distribusi laporan)','plan','provinsi')}</div>
+  <label style="display:flex;gap:8px;align-items:center;margin:4px 0 6px;color:var(--ink)"><input type="checkbox" style="width:auto" ${pl.params.pack!==0?'checked':''} ${bind('params.pack','plan')}> Gabungkan area observasi sejenis dalam satu sesi bila jadwal tidak muat (maksimal 2, lalu 3 area per sesi; area dari kelompok berbeda tidak digabung)</label>
   <label style="display:flex;gap:8px;align-items:center;margin:4px 0 10px;color:var(--ink)"><input type="checkbox" style="width:auto" ${pl.params.fill?'checked':''} ${bind('params.fill','plan')}> Isi seluruh hari yang tersedia dengan area observasi tambahan (cakupan observasi dinaikkan sesuai risiko tertinggi)</label>
-  ${jStale()}<div class="row"><button class="btn" onclick="genJadwal()">${pl.jadwal.length?'Susun ulang otomatis':'Susun otomatis'}</button>${md?`<span class="mu">${md.tahap2} mandays Tahap II ÷ ${nAud()} auditor = ${calDays(md)} hari kalender</span>`:''}</div>
+  ${jStale()}${tundaHTML()}<div class="row"><button class="btn" onclick="genJadwal()">${pl.jadwal.length?'Susun ulang otomatis':'Susun otomatis'}</button>${md?`<span class="mu">${md.tahap2} mandays Tahap II ÷ ${nAud()} auditor = ${calDays(md)} hari kalender</span>`:''}</div>
   ${batasWarn()}
   ${pl.jadwal.length?listTable('plan','jadwal',[{h:'Hari ke',f:'h',t:'n'},{h:'Sesi',f:'s',sel:['P','S']},{h:'Waktu',f:'w'},{h:'Kegiatan',f:'k'},{h:'Auditor',f:'a'}],'Kegiatan',{h:1,s:'P',w:'08.00 s.d 12.00',k:'',a:''}):''}
   <div class="row" style="margin-top:12px"><button class="btn" onclick="exportRA()">Unduh Rencana Audit (Word)</button></div></div>`}
