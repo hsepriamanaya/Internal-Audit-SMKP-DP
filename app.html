@@ -515,6 +515,47 @@ function jSig(){const p=S.plan.params,md=SMKP.mandays(MANDAY,Number(S.ba.pekerja
   return {'Jumlah auditor':nAud(),'Nama tim auditor':auditorNames().join(', '),'Mandays Tahap II':md?md.tahap2:0,'Tanggal mulai':S.plan.tgl||'','Mode sampel':p.mode,'Jam efektif per hari':p.jam,'Metode opsional':['KS','FGD','UKUR'].filter(m=>p.on[m]).join(', ')||'tidak ada','Metode aktif (jumlah checkpoint)':Object.values(workload(samples()).cnt).join('/'),'Cakupan observasi':p.obsCover+'% min '+p.obsMin,'Jumlah area':S.plan.areas.length,'Jumlah departemen':new Set(S.plan.manpower.map(x=>(x.dept||'').trim()).filter(Boolean)).size}}
 function jStale(){if(!S.plan.jadwal.length||!S.plan.jsig)return '';const a=S.plan.jsig,b=jSig(),d=Object.keys(b).filter(k=>String(a[k])!==String(b[k]));if(!d.length)return '';
   return `<div class="note" style="border-left:4px solid #c9a227;margin:8px 0"><b>Jadwal belum mengikuti perubahan terbaru.</b> ${d.map(k=>k+': '+esc(a[k])+' → '+esc(b[k])).join('; ')}.<div class="row" style="margin:6px 0 0"><button class="btn" onclick="genJadwal()">Susun ulang otomatis</button><span class="mu">Susun ulang menimpa perubahan manual pada jadwal.</span></div></div>`}
+
+// ---- pemeriksaan kesinkronan rencana audit <-> jadwal pelaksanaan ----
+function expIds(str){const out=[];String(str).split(/[;,]/).map(x=>x.trim()).filter(Boolean).forEach(t=>{if(ELN[t])MASTER.filter(x=>x.el===t&&!S.plan.na[x.id]).forEach(x=>out.push(x.id));else out.push(t)});return out}
+function parseK(k){const L=String(k||'').split('\n').map(x=>x.trim()),secs={},head=L[0]||'';let cur='';
+  for(const l of L.slice(1)){if(/^Tinjauan Dokumen/i.test(l))cur='TD';else if(/^Wawancara/i.test(l))cur='WWC';else if(/^Observasi/i.test(l))cur='OBS';else if(/^Uji empiris/i.test(l))cur='UKUR';
+    else if(/^Narasumber\s*:/i.test(l)&&cur){(secs[cur]=secs[cur]||{ids:[],ns:''}).ns+=l}
+    else if(/^Elemen\s*:/i.test(l)&&cur){const o=secs[cur]=secs[cur]||{ids:[],ns:''};o.ids.push(...expIds(l.replace(/^Elemen\s*:/i,'')))}}
+  if(/^Uji empiris/i.test(head)){const o=secs.UKUR=secs.UKUR||{ids:[],ns:''};L.slice(1).forEach(l=>{if(/^Elemen\s*:/i.test(l))o.ids.push(...expIds(l.replace(/^Elemen\s*:/i,'')))})}
+  return {head,secs}}
+function syncCek(){const J=S.plan.jadwal||[];if(!J.length)return null;
+  const sm=samples(),P=J.map(r=>Object.assign(parseK(r.k),{r})),no=[],ok=[],miss=(a,b)=>a.filter(x=>!b.has(x));
+  const union=(m)=>new Set(P.flatMap(p=>(p.secs[m]||{ids:[]}).ids));
+  // elemen per metode
+  const exp={TD:metodeIds(['TD','TR']),WWC:metodeIds(['WWC']),UKUR:metodeIds(['UKUR'])};
+  [['TD','Tinjauan dokumen dan rekaman'],['WWC','Wawancara'],['UKUR','Uji empiris']].forEach(([m,lb])=>{const u=union(m),ms=miss(exp[m],u);
+    (ms.length?no:ok).push(ms.length?lb+': '+ms.length+' sub-elemen di rencana belum ada di jadwal ('+idsCompact(ms)+')':lb+': seluruh '+exp[m].length+' sub-elemen terjadwal')});
+  // departemen untuk tinjauan dokumen
+  const depts=[...new Set(S.plan.manpower.map(x=>(x.dept||'').trim()).filter(Boolean))];
+  const dm=depts.filter(d=>!P.some(p=>p.head.indexOf('Office – '+d)===0&&p.secs.TD));
+  (dm.length?no:ok).push(dm.length?'Departemen belum dijadwalkan untuk tinjauan dokumen: '+dm.join(', '):'Semua departemen ('+depts.length+') terjadwal untuk tinjauan dokumen');
+  // jabatan/narasumber wawancara
+  const wm=[];sm.wwc.filter(x=>x.n>0).forEach(x=>{const lv=x.key.split(' – ')[0],d=x.key.split(' – ').slice(1).join(' – ');
+    if(!P.some(p=>p.head.indexOf('Office – '+d)===0&&p.secs.WWC&&p.secs.WWC.ns.indexOf(lv)>=0))wm.push(x.key)});
+  (wm.length?no:ok).push(wm.length?'Narasumber wawancara belum ada di jadwal: '+wm.join('; '):'Semua narasumber wawancara ('+sm.wwc.filter(x=>x.n>0).length+' strata jabatan × departemen) terjadwal');
+  // area observasi
+  const byArea={};MASTER.filter(i=>!S.plan.na[i.id]&&i.cp.some((c,k)=>c.m.includes('OBS')&&mActive(i,k,c,'OBS'))).forEach(it=>obsAreasFor(it,sm).forEach(a=>(byArea[a.nama]=byArea[a.nama]||[]).push(it.id)));
+  const am=[],em=[];Object.keys(byArea).forEach(n=>{const rows=P.filter(p=>p.secs.OBS&&p.head.indexOf(n)>=0);if(!rows.length){am.push(n);return}
+    const got=new Set(rows.flatMap(p=>p.secs.OBS.ids)),ms=miss(byArea[n],got);if(ms.length)em.push(n+' ('+idsCompact(ms)+')')});
+  (am.length?no:ok).push(am.length?'Area di rencana belum dikunjungi di jadwal: '+am.join(', '):'Semua area observasi di rencana ('+Object.keys(byArea).length+') terjadwal');
+  if(em.length)no.push('Area dikunjungi tetapi sub-elemen rencana belum tercantum: '+em.join('; '));
+  // area di jadwal yang tidak ada di rencana
+  const known=new Set(sm.allAreas.map(a=>a.nama)),ex=[];P.forEach(p=>{if(!p.secs.OBS||/^Office/.test(p.head))return;const m=p.head.match(/\((.*)\)\s*$/);if(!m)return;m[1].split(/\s+dan\s+/).forEach(x=>{const n=x.split(' – ')[0].trim();if(n&&!known.has(n)&&!ex.includes(n))ex.push(n)})});
+  (ex.length?no:ok).push(ex.length?'Area di jadwal yang tidak ada di tabel Area rencana: '+ex.join(', '):'Tidak ada area di jadwal di luar rencana');
+  // auditor
+  const au=auditorNames(),au2=[...new Set(J.map(r=>r.a).filter(a=>a&&a!=='Seluruh Anggota Tim'))],unk=au2.filter(a=>!au.includes(a)),idle=au.filter(a=>!au2.includes(a));
+  (unk.length||idle.length?no:ok).push(unk.length||idle.length?'Auditor: '+(unk.length?'nama di jadwal tidak ada di tim ('+unk.join(', ')+')':'')+(unk.length&&idle.length?'; ':'')+(idle.length?'belum punya kegiatan ('+idle.join(', ')+')':''):'Seluruh auditor tim ('+au.length+') punya kegiatan');
+  return {no,ok}}
+function syncHTML(){const c=syncCek();if(!c)return '';
+  return `<details ${c.no.length?'open':''} style="margin:8px 0"><summary><b>Kesinkronan rencana audit dan jadwal pelaksanaan:</b> ${c.no.length?'<span class="warn">'+c.no.length+' ketidaksesuaian</span>':'<span class="ok">sesuai</span>'}</summary>
+  ${c.no.length?'<ul style="margin:6px 0 6px 18px">'+c.no.map(x=>'<li class="warn">'+esc(x)+'</li>').join('')+'</ul><p class="mu">Perbaiki dengan "Susun ulang otomatis" atau ubah barisnya di tabel jadwal; pemeriksaan ini dijalankan ulang setiap kali jadwal diubah.</p>':''}
+  <ul style="margin:6px 0 6px 18px">${c.ok.map(x=>'<li class="ok">'+esc(x)+'</li>').join('')}</ul></details>`}
 function tundaHTML(){const t=S.plan.jtunda||[];if(!t.length||!S.plan.jadwal.length)return '';
   return `<div class="note" style="border-left:4px solid #b4442a;margin:8px 0"><b>${t.length} kegiatan belum masuk jadwal</b> (urutan terendah dalam prioritas risiko):<ul style="margin:6px 0 6px 18px">${t.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>
   <span class="mu">Tanpa menambah hari atau auditor: matikan satu atau dua metode opsional, ubah mode sampel ke Ringkas, kurangi cakupan observasi, atau tambahkan baris manual di tabel jadwal (dua kegiatan boleh digabung pada satu sesi).</span></div>`}
@@ -527,8 +568,8 @@ function genJadwal(){const md=SMKP.mandays(MANDAY,Number(S.ba.pekerja)||0,S.ba.k
   if(S.plan.params.fill){const N=sm.allAreas.length,free=(T-1)*2*au.length-Math.max(1,depts.length);if(N&&free>sm.obsAreas.length){const k=Math.min(N,free);S.plan.params.obsCover=Math.min(100,Math.max(S.plan.params.obsCover,Math.round((k-0.5)/N*10000)/100));sm=samples();fillMsg=' Cakupan observasi dinaikkan ke '+sm.obsAreas.length+' dari '+N+' area.'}}
   MASTER.filter(i=>!S.plan.na[i.id]&&i.cp.some((c,k)=>c.m.includes('OBS')&&mActive(i,k,c,'OBS'))).forEach(it=>obsAreasFor(it,sm).forEach(a=>(byArea[a.nama]=byArea[a.nama]||[]).push(it.id)));
   const ukIds=metodeIds(['UKUR']);
-  const qO=[...(depts.length?depts:['seluruh departemen']).map(d=>'Office – '+d+(tdIds.length?'\nTinjauan Dokumen dan Rekaman\nElemen : '+idsCompact(tdIds):'')+(wwIds.length&&(stratDept.has(d)||!depts.length)?'\nWawancara\nElemen : '+idsCompact(wwIds):'')),
-    ...(ukIds.length?['Uji empiris\nElemen : '+idsCompact(ukIds)]:[])];
+  const qO=[...(depts.length?depts:['seluruh departemen']).map(d=>'Office – '+d+(tdIds.length?'\nTinjauan Dokumen dan Rekaman\nElemen : '+idsCompact(tdIds):'')+(wwIds.length&&(stratDept.has(d)||!depts.length)?'\nWawancara'+(ns=>ns.length?'\nNarasumber : '+ns.join('; '):'')(sm.wwc.filter(x=>x.n>0&&x.key.split(' – ').slice(1).join(' – ')===d).map(x=>x.key.split(' – ')[0]+' ('+x.n+' orang)'))+'\nElemen : '+idsCompact(wwIds):'')),
+    ...(ukIds.length&&!sm.allAreas.some(a=>byArea[a.nama])?['Uji empiris\nElemen : '+idsCompact(ukIds)]:[])];
   const nmA=a=>a.nama+(a.pelaksana&&a.pelaksana!=='IUP'?' – '+a.pelaksana:'');
   let AE=sm.allAreas.filter(a=>byArea[a.nama]).map(a=>({g:a.grup||'Area',n:[nmA(a)],ids:[...byArea[a.nama]]}));
   AE=[...AE.filter((x,k)=>sm.allAreas.find(a=>nmA(a)===x.n[0]).jam),...AE.filter(x=>!sm.allAreas.find(a=>nmA(a)===x.n[0]).jam)];
@@ -536,7 +577,11 @@ function genJadwal(){const md=SMKP.mandays(MANDAY,Number(S.ba.pekerja)||0,S.ba.k
   if(S.plan.params.pack!==0&&qO.length+AE.length>slots){
     for(const cap of [2,3]){let go=true;while(go&&qO.length+AE.length>slots){go=false;
       for(let a=AE.length-1;a>0&&!go;a--)for(let b=a-1;b>=0;b--)if(AE[b].g===AE[a].g&&AE[b].n.length+AE[a].n.length<=cap){AE[b].n.push(...AE[a].n);AE[b].ids=[...new Set([...AE[b].ids,...AE[a].ids])];AE.splice(a,1);packed++;go=true;break}}}}
-  const q=[...qO,...AE.map(x=>x.g+' ('+x.n.join(' dan ')+')\nObservasi\nElemen : '+idsCompact(x.ids))];
+  // uji empiris dilakukan saat kunjungan ke kelompok area yang relevan (bukan sesi terpisah)
+  const RX={mining:/mining|tambang|pit/i,workshop:/workshop|bengkel/i,office:/office|kantor/i,warehouse:/warehouse|gudang/i,fasilitas:/fasilitas/i},
+    UM={'III.5':['mining'],'III.8':['mining','workshop','office'],'IV.2.4':['workshop','office'],'IV.9':['mining','workshop','office','warehouse','fasilitas'],'VI.3':['office']};
+  if(AE.length)ukIds.forEach(id=>{let hit=0;(UM[id]||['mining','workshop']).forEach(g=>{const x=AE.find(e=>RX[g].test(e.g));if(x){x.uk=x.uk||[];if(!x.uk.includes(id))x.uk.push(id);hit++}});if(!hit){AE[0].uk=AE[0].uk||[];AE[0].uk.push(id)}});
+  const q=[...qO,...AE.map(x=>x.g+' ('+x.n.join(' dan ')+')\nObservasi\nElemen : '+idsCompact(x.ids)+(x.uk&&x.uk.length?'\nUji empiris\nElemen : '+idsCompact(x.uk):''))];
   const rows=[];let n=0;
   for(let h=1;h<T;h++){for(const sl of [['P',h===1?'09.00 s.d 12.00':'08.00 s.d 12.00'],['S','13.00 s.d 16.00']])for(const a of au){if(n<q.length)rows.push({h,s:sl[0],w:sl[1],k:q[n++],a})}}
   const L=Math.max(1,...rows.map(r=>r.h))+1;rows.push({h:L,s:'P',w:'08.00 s.d 12.00',k:'Penyusunan temuan dan kesimpulan audit',a:'Seluruh Anggota Tim'},{h:L,s:'S',w:'13.00 s.d 15.00',k:'Pelaksanaan Rapat Penutupan',a:'Seluruh Anggota Tim'});
@@ -551,7 +596,7 @@ function jadwalHTML(){const pl=S.plan,md=SMKP.mandays(MANDAY,Number(S.ba.pekerja
   <div class="g2">${F('Tanggal mulai Tahap II','plan','tgl','d','data-re="1"')}${F('Provinsi (untuk distribusi laporan)','plan','provinsi')}</div>
   <label style="display:flex;gap:8px;align-items:center;margin:4px 0 6px;color:var(--ink)"><input type="checkbox" style="width:auto" ${pl.params.pack!==0?'checked':''} ${bind('params.pack','plan')}> Gabungkan area observasi sejenis dalam satu sesi bila jadwal tidak muat (maksimal 2, lalu 3 area per sesi; area dari kelompok berbeda tidak digabung)</label>
   <label style="display:flex;gap:8px;align-items:center;margin:4px 0 10px;color:var(--ink)"><input type="checkbox" style="width:auto" ${pl.params.fill?'checked':''} ${bind('params.fill','plan')}> Isi seluruh hari yang tersedia dengan area observasi tambahan (cakupan observasi dinaikkan sesuai risiko tertinggi)</label>
-  ${jStale()}${tundaHTML()}<div class="row"><button class="btn" onclick="genJadwal()">${pl.jadwal.length?'Susun ulang otomatis':'Susun otomatis'}</button>${md?`<span class="mu">${md.tahap2} mandays Tahap II ÷ ${nAud()} auditor = ${calDays(md)} hari kalender</span>`:''}</div>
+  ${jStale()}${tundaHTML()}${syncHTML()}<div class="row"><button class="btn" onclick="genJadwal()">${pl.jadwal.length?'Susun ulang otomatis':'Susun otomatis'}</button>${md?`<span class="mu">${md.tahap2} mandays Tahap II ÷ ${nAud()} auditor = ${calDays(md)} hari kalender</span>`:''}</div>
   ${batasWarn()}
   ${pl.jadwal.length?listTable('plan','jadwal',[{h:'Hari ke',f:'h',t:'n'},{h:'Sesi',f:'s',sel:['P','S']},{h:'Waktu',f:'w'},{h:'Kegiatan',f:'k'},{h:'Auditor',f:'a'}],'Kegiatan',{h:1,s:'P',w:'08.00 s.d 12.00',k:'',a:''}):''}
   <div class="row" style="margin-top:12px"><button class="btn" onclick="exportRA()">Unduh Rencana Audit (Word)</button></div></div>`}
