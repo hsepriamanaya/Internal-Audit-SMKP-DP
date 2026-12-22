@@ -767,7 +767,8 @@ const parOf=id=>{const p=id.split('.').slice(0,2).join('.');return id.split('.')
 function subHead(code,it){const all=MASTER.filter(i=>parOf(i.id)===code&&!S.plan.na[i.id]),sc=all.filter(i=>{const n=S.nilai[i.id];return n&&n.v!==''&&n.v!=null}),v=sc.reduce((a,i)=>a+Number(S.nilai[i.id].v),0),m=sc.reduce((a,i)=>a+Number(i.max),0);
   return `<div class="subhd" style="margin:16px 0 6px;padding:8px 12px;background:var(--sel,#eef4f1);border-left:4px solid var(--accent,#2f5d50);border-radius:4px"><b>${code}</b> ${esc(SUBN[code])} <span class="mu">· ${all.length} sub-sub elemen${m?' · nilai gabungan '+v+'/'+m+' ('+Math.round(v/m*100)+'%)'+(v/m<0.5?' <span class="warn">di bawah 50% → Mayor</span>':''):''}</span></div>`}
 function itemsHTML(list,fn){let last='';return list.map(i=>{const c=parOf(i.id);let h='';if(c!==last){if(c)h=subHead(c,i);last=c}return h+(fn?fn(i):itemHTML(i))}).join('')}
-let nFilter='all',nQuery='',nMet='',nAuto=true,nMetX=null;
+let nFilter='all',nQuery='',nMet='',nAuto=true,nMetX=null,nDept='';
+function deptSel(){const ds=deptList();if(!ds.length)return '';return `<select style="width:230px" onchange="nDept=this.value;render()" aria-label="Filter departemen" title="Tampilkan hanya sub-elemen yang relevan untuk departemen ini (diatur di Rencana Audit)"><option value="">Departemen: semua</option>${ds.map(d=>`<option value="${esc(d)}" ${nDept===d?'selected':''}>${esc(d)}</option>`).join('')}</select>`}
 const curMet=()=>nMetX||(nMet?[nMet]:[]);
 const hasMetA=(i,ms)=>!ms.length||ms.some(m=>hasMet(i,m));
 function segMet(m){m=String(m||'').toLowerCase();const o=[];if(/dokumen/.test(m))o.push('TD');if(/rekaman/.test(m))o.push('TR');if(/wawancara/.test(m))o.push('WWC');if(/observasi/.test(m))o.push('OBS');if(/empiris/.test(m))o.push('UKUR');return o}
@@ -830,6 +831,8 @@ function tabNilai(){
   if(nMode==='jadwal')return tabNilaiJadwal();
   const q=nQuery.trim().toLowerCase();
   let items=MASTER.filter(i=>i.el===curEl);
+  if(nDept&&!deptList().includes(nDept))nDept='';
+  const nAll=items.length;if(nDept)items=items.filter(i=>relDept(nDept,i.id));
   const poolEl=items.filter(i=>!S.plan.na[i.id]);
   items=items.filter(i=>!nMet||hasMet(i,nMet)).filter(i=>{const k=kat(i),n=S.nilai[i.id],has=n&&n.v!==''&&n.v!=null;
     if(nFilter==='todo'&&(has||S.plan.na[i.id]))return false;if(nFilter==='nc'&&!(k&&k!=='POSITIF'))return false;if(nFilter==='pos'&&k!=='POSITIF')return false;
@@ -839,7 +842,8 @@ function tabNilai(){
   <span class="mu" style="margin-left:auto">Elemen ${curEl}: <b>${e.sum}/${e.max}</b> · total audit <b>${sc.total.toFixed(2)}%</b></span></div>
   <div class="row" style="margin-top:8px"><h2 style="margin:0;flex:1;min-width:220px">${curEl}. ${ELN[curEl]}</h2>
    <div class="seg" style="display:flex;gap:4px">${[['all','Semua'],['todo','Belum diisi'],['nc','Ketidaksesuaian'],['pos','Sesuai']].map(([v,l])=>`<button class="chipb ${nFilter===v?'on':''}" onclick="nFilter='${v}';render()">${l}</button>`).join('')}</div>
-   <input type="search" style="width:220px" placeholder="Cari sub-elemen" value="${esc(nQuery)}" oninput="nQuery=this.value;clearTimeout(window.__nq);window.__nq=setTimeout(render,250)" aria-label="Cari sub-elemen"></div>
+   ${deptSel()}<input type="search" style="width:220px" placeholder="Cari sub-elemen" value="${esc(nQuery)}" oninput="nQuery=this.value;clearTimeout(window.__nq);window.__nq=setTimeout(render,250)" aria-label="Cari sub-elemen"></div>
+  ${nDept?`<p class="mu" style="margin:4px 0">Departemen <b>${esc(nDept)}</b>: ${items.length} dari ${nAll} sub-elemen elemen ${curEl} relevan (profil ${PROF[profOf(nDept)]}). ${items.length<nAll?'Sub-elemen lain tidak diperiksa pada departemen ini dan tetap dinilai dari departemen lain atau dari audit keseluruhan.':''}</p>`:''}
   ${metBar(poolEl)}
   ${items.length?itemsHTML(items):'<div class="empty">Tidak ada sub-elemen yang cocok dengan filter ini.</div>'}`}
 
