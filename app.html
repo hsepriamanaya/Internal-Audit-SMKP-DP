@@ -30,6 +30,10 @@ select option,select optgroup{background:var(--surface);color:var(--ink)}
 .rail select option:checked{background:#2c5a68;color:#fff}
 :root[data-theme="dark"]{color-scheme:dark}:root[data-theme="light"]{color-scheme:light}
 @media(prefers-color-scheme:dark){:root[data-theme="auto"]{color-scheme:dark}}
+.ptab td{padding:6px 8px;vertical-align:top}.ptab tr.elh td{background:var(--sel,#eef4f1);padding:6px 10px;border-top:2px solid var(--line)}.ptab tr.nar td{opacity:.55}.ptab .pill{margin:0 4px 2px 0;font-size:12px}.ptab details{margin-top:2px}
+.cmp{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}.cmp .item{margin:0;border-radius:0;border-width:0 0 1px 0;border-left-width:4px;padding:6px 12px;content-visibility:auto;contain-intrinsic-size:auto 52px}
+.cmp .item:nth-child(even){background:color-mix(in srgb,var(--surface) 94%,var(--line))}.cmp .item .hd{align-items:center;gap:8px}.cmp .item .tt{font-size:14px;line-height:1.35;min-width:200px}.cmp .item .rub{display:none}.cmp .item .score button{min-width:30px;height:30px;padding:0 6px}.cmp .item details>summary{font-size:13px;padding:2px 0}.cmp .subhd{margin:0!important;border-radius:0!important}
+
 .steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .steps button,.rail .plain{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--r);cursor:pointer;color:#d5e4e8;font-size:14px}
 .steps button:hover{background:rgba(255,255,255,.07)}
@@ -693,11 +697,22 @@ function tabPlan(){
   ${objCard()}
   ${jadwalHTML()}
   <div class="card"><h2>Metode &amp; sampel per kriteria</h2>
-  <div class="row"><button class="btn s" onclick="addAllRecEverywhere()">Tambahkan semua rekomendasi sampel</button><span class="mu">Rekomendasi disusun dari kriteria nilai tertinggi dan tidak masuk dokumen sebelum Anda tambahkan.</span></div><p class="mu">Diturunkan dari kriteria nilai tertinggi setiap sub-elemen. Centang N/A bila tidak berlaku (masuk Pengecualian).</p>
-  <table><tr><th style="width:55px">ID</th><th>Sub-elemen / checkpoint</th><th style="width:70px">N/A</th></tr>
-  ${(window._plSm=sm,'')}${MASTER.map((it,ix)=>ix>=LZ?`<tr class="lz" data-lz="${it.id}"><td><b>${it.id}</b></td><td class="mu" style="height:96px">${esc(it.name)} · memuat rincian…</td><td></td></tr>`:planRow(it,sm)).join('')}</table></div>`}
+  <div class="row"><button class="btn s" onclick="addAllRecEverywhere()">Tambahkan semua rekomendasi sampel</button><span class="mu">Rekomendasi disusun dari kriteria nilai tertinggi dan tidak masuk dokumen sebelum Anda tambahkan.</span></div><p class="mu">Diturunkan dari kriteria nilai tertinggi setiap sub-elemen. Centang N/A bila tidak berlaku (masuk Pengecualian).</p>${viewBar('plan')}
+  <table class="${VIEW.plan==='ringkas'?'ptab':''}"><tr><th style="width:55px">ID</th><th>Sub-elemen / checkpoint</th><th style="width:70px">N/A</th></tr>
+  ${(window._plSm=sm,'')}${MASTER.map((it,ix)=>(VIEW.plan==='ringkas'&&(ix===0||MASTER[ix-1].el!==it.el)?`<tr class="elh"><td colspan="3"><b>${it.el}</b> ${esc(ELN[it.el])}</td></tr>`:'')+(ix>=LZ?`<tr class="lz" data-lz="${it.id}"><td><b>${it.id}</b></td><td class="mu" style="height:96px">${esc(it.name)} · memuat rincian…</td><td></td></tr>`:planRow(it,sm))).join('')}</table></div>`}
+
+let VIEW={plan:'ringkas',nilai:'ringkas'};try{const v=JSON.parse(localStorage.getItem('smkp:view')||'null');if(v)VIEW=Object.assign(VIEW,v)}catch(e){}
+function setView(k,v){VIEW[k]=v;try{localStorage.setItem('smkp:view',JSON.stringify(VIEW))}catch(e){}render()}
+function viewBar(k){return `<div class="seg" style="display:flex;gap:4px;align-items:center;margin:4px 0 8px"><span class="mu">Tampilan:</span><button class="chipb ${VIEW[k]==='ringkas'?'on':''}" onclick="setView('${k}','ringkas')">Tabel ringkas</button><button class="chipb ${VIEW[k]!=='ringkas'?'on':''}" onclick="setView('${k}','rinci')">Rinci</button></div>`}
+const wrapC=h=>VIEW.nilai==='ringkas'?'<div class="cmp">'+h+'</div>':h;
+function shortM(it,m,sm){switch(m){case 'TD':{const n=libLines(it,'TD').length;return n?n+' dokumen':'semua dokumen'}case 'TR':{const n=libLines(it,'TR').length;return n?n+' rekaman':'rekaman '+sm.p.periodeTR}
+  case 'WWC':{const n=libLines(it,'WWC').length;return n?n+' narasumber':sm.nW+' orang'}case 'KS':return sm.ks+' responden';case 'FGD':return '1 sesi';case 'OBS':return obsAreasFor(it,sm).length+' area';case 'UKUR':{const n=libLines(it,'UKUR').length;return n?n+' objek':'area risiko tinggi'}}return ''}
 const LZ=10;
-function planRow(it,sm){const pl=S.plan,na=pl.na[it.id];return `<tr><td><b>${it.id}</b></td><td><b>${esc(it.name)}</b>${objBadge(it.id)} <span class="mu">(maks ${it.max})</span><details ${na?'':'open'}><summary class="mu">${it.cp.length} checkpoint</summary>${it.cp.map((c,i)=>`<div style="margin:5px 0;padding-left:8px;border-left:3px solid var(--line)">${i+1}. ${esc(cl(c.t))}${detHTML(it,i)}${tpNote(it,i,0)}${cpPills(it,i,c,sm,true)}</div>`).join('')}${libHTML(it)}${oaHTML(it,sm)}</details></td><td>${it.na?`<input type="checkbox" style="width:auto" ${na?'checked':''} onchange="S.plan.na['${it.id}']=this.checked?1:0;save('plan')">`:'<span class="mu">–</span>'}</td></tr>`}
+function planRow(it,sm){return VIEW.plan==='ringkas'?planRowC(it,sm):planRowR(it,sm)}
+function planRowC(it,sm){const pl=S.plan,na=pl.na[it.id],ms=['TD','TR','WWC','OBS','UKUR','KS','FGD'].filter(m=>it.cp.some(c=>c.m.includes(m)));
+  const chips=ms.map(m=>{const on=hasMet(it,m);return `<span class="pill ${on?'':'off'}" title="${on?'diambil':'tidak diambil'}">${MN[m]} <span class="mu">· ${on?esc(shortM(it,m,sm)):'tidak diambil'}</span></span>`}).join(' ');
+  return `<tr class="${na?'nar':''}"><td><b>${it.id}</b></td><td><b>${esc(it.name)}</b>${objBadge(it.id)} <span class="mu">(maks ${it.max})</span><div style="margin:4px 0">${chips}</div><details><summary class="mu">Rincian checkpoint dan sampel (${it.cp.length})</summary>${it.cp.map((c,i)=>`<div style="margin:5px 0;padding-left:8px;border-left:3px solid var(--line)">${i+1}. ${esc(cl(c.t))}${detHTML(it,i)}${tpNote(it,i,0)}${cpPills(it,i,c,sm,true)}</div>`).join('')}${libHTML(it)}${oaHTML(it,sm)}</details></td><td>${it.na?`<input type="checkbox" style="width:auto" ${na?'checked':''} onchange="S.plan.na['${it.id}']=this.checked?1:0;save('plan')">`:'<span class="mu">–</span>'}</td></tr>`}
+function planRowR(it,sm){const pl=S.plan,na=pl.na[it.id];return `<tr><td><b>${it.id}</b></td><td><b>${esc(it.name)}</b>${objBadge(it.id)} <span class="mu">(maks ${it.max})</span><details ${na?'':'open'}><summary class="mu">${it.cp.length} checkpoint</summary>${it.cp.map((c,i)=>`<div style="margin:5px 0;padding-left:8px;border-left:3px solid var(--line)">${i+1}. ${esc(cl(c.t))}${detHTML(it,i)}${tpNote(it,i,0)}${cpPills(it,i,c,sm,true)}</div>`).join('')}${libHTML(it)}${oaHTML(it,sm)}</details></td><td>${it.na?`<input type="checkbox" style="width:auto" ${na?'checked':''} onchange="S.plan.na['${it.id}']=this.checked?1:0;save('plan')">`:'<span class="mu">–</span>'}</td></tr>`}
 let _lzTok=0;
 function hydrateLazy(){const q=[...document.querySelectorAll('tr.lz')];if(!q.length)return;const tok=++_lzTok,ric=window.requestIdleCallback?f=>requestIdleCallback(f,{timeout:200}):f=>setTimeout(f,16);
   const step=()=>{if(tok!==_lzTok)return;const t0=performance.now();while(q.length&&performance.now()-t0<10){const tr=q.shift();if(!tr.isConnected)continue;const it=MASTER.find(i=>i.id===tr.dataset.lz);if(it)tr.outerHTML=planRow(it,window._plSm)}if(q.length)ric(step);else lockUI()};ric(step)}
@@ -818,8 +833,8 @@ function tabNilaiJadwal(){
     const shown=its.filter(i=>hasMetA(i,metOf(i.id))).filter(i=>{const k=kat(i),n=S.nilai[i.id],has=n&&n.v!==''&&n.v!=null;
       if(nFilter==='todo'&&(has||S.plan.na[i.id]))return false;if(nFilter==='nc'&&!(k&&k!=='POSITIF'))return false;if(nFilter==='pos'&&k!=='POSITIF')return false;return !q||(i.id+' '+i.name).toLowerCase().includes(q)});
     const html=itemsHTML(shown,i=>{nMetX=metOf(i.id);if(!nMetX.length)nMetX=null;const h=itemHTML(i);nMetX=null;return h});
-    return `<h3 style="margin:14px 0 6px">${esc(sg.m||'Kegiatan')} <span class="mu">– elemen ${nActEl}: ${its.filter(i=>filled(i.id)).length} dari ${its.length} sub elemen terisi</span></h3>${shown.length?html:'<div class="empty">Tidak ada sub-elemen yang cocok dengan filter ini.</div>'}`}).join('');
-  return modeBar()+`<div class="row" style="align-items:flex-end"><div style="flex:1;min-width:260px"><label>Kegiatan menurut jadwal (${J.length} kegiatan)</label><select onchange="nAct=Number(this.value);render()">${J.map((x,i)=>`<option value="${i}" ${i===nAct?'selected':''}>${esc(title(x))} — ${prog(x)} terisi</option>`).join('')}</select></div>
+    return `<h3 style="margin:14px 0 6px">${esc(sg.m||'Kegiatan')} <span class="mu">– elemen ${nActEl}: ${its.filter(i=>filled(i.id)).length} dari ${its.length} sub elemen terisi</span></h3>${shown.length?wrapC(html):'<div class="empty">Tidak ada sub-elemen yang cocok dengan filter ini.</div>'}`}).join('');
+  return modeBar()+viewBar('nilai')+`<div class="row" style="align-items:flex-end"><div style="flex:1;min-width:260px"><label>Kegiatan menurut jadwal (${J.length} kegiatan)</label><select onchange="nAct=Number(this.value);render()">${J.map((x,i)=>`<option value="${i}" ${i===nAct?'selected':''}>${esc(title(x))} — ${prog(x)} terisi</option>`).join('')}</select></div>
    <button class="btn s" onclick="nAct=Math.max(0,nAct-1);render()" ${nAct?'':'disabled'}>← Sebelumnya</button><button class="btn s" onclick="nAct=Math.min(${J.length-1},nAct+1);render()" ${nAct<J.length-1?'':'disabled'}>Berikutnya →</button></div>
   <p class="mu">Seluruh jadwal: <b>${done} dari ${tot.length}</b> sub elemen yang dijadwalkan sudah dinilai. Nilai yang diisi di sini tersimpan sama seperti di tampilan per elemen.</p>
   <div class="row"><h2 style="margin:0;flex:1;min-width:220px">Hari ${r.h} · ${esc(r.w||'')}</h2><div class="seg" style="display:flex;gap:4px">${[['all','Semua'],['todo','Belum diisi'],['nc','Ketidaksesuaian'],['pos','Sesuai']].map(([v,l])=>`<button class="chipb ${nFilter===v?'on':''}" onclick="nFilter='${v}';render()">${l}</button>`).join('')}</div>
@@ -845,7 +860,7 @@ function tabNilai(){
    ${deptSel()}<input type="search" style="width:220px" placeholder="Cari sub-elemen" value="${esc(nQuery)}" oninput="nQuery=this.value;clearTimeout(window.__nq);window.__nq=setTimeout(render,250)" aria-label="Cari sub-elemen"></div>
   ${nDept?`<p class="mu" style="margin:4px 0">Departemen <b>${esc(nDept)}</b>: ${items.length} dari ${nAll} sub-elemen elemen ${curEl} relevan (profil ${PROF[profOf(nDept)]}). ${items.length<nAll?'Sub-elemen lain tidak diperiksa pada departemen ini dan tetap dinilai dari departemen lain atau dari audit keseluruhan.':''}</p>`:''}
   ${metBar(poolEl)}
-  ${items.length?itemsHTML(items):'<div class="empty">Tidak ada sub-elemen yang cocok dengan filter ini.</div>'}`}
+  ${viewBar('nilai')}${items.length?wrapC(itemsHTML(items)):'<div class="empty">Tidak ada sub-elemen yang cocok dengan filter ini.</div>'}`}
 
 // ---------- Temuan ----------
 function temuan(){
