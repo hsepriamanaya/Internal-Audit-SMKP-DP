@@ -535,10 +535,9 @@ function syncCek(){const J=S.plan.jadwal||[];if(!J.length)return null;
   const depts=[...new Set(S.plan.manpower.map(x=>(x.dept||'').trim()).filter(Boolean))];
   const dm=depts.filter(d=>!P.some(p=>p.head.indexOf('Office – '+d)===0&&p.secs.TD));
   (dm.length?no:ok).push(dm.length?'Departemen belum dijadwalkan untuk tinjauan dokumen: '+dm.join(', '):'Semua departemen ('+depts.length+') terjadwal untuk tinjauan dokumen');
-  // jabatan/narasumber wawancara
-  const wm=[];sm.wwc.filter(x=>x.n>0).forEach(x=>{const lv=x.key.split(' – ')[0],d=x.key.split(' – ').slice(1).join(' – ');
-    if(!P.some(p=>p.head.indexOf('Office – '+d)===0&&p.secs.WWC&&p.secs.WWC.ns.indexOf(lv)>=0))wm.push(x.key)});
-  (wm.length?no:ok).push(wm.length?'Narasumber wawancara belum ada di jadwal: '+wm.join('; '):'Semua narasumber wawancara ('+sm.wwc.filter(x=>x.n>0).length+' strata jabatan × departemen) terjadwal');
+  // wawancara per departemen (jabatan/narasumber ditentukan dari sampel di Rencana Audit, tidak ditulis di jadwal)
+  const wm=[...new Set(sm.wwc.filter(x=>x.n>0).map(x=>x.key.split(' – ').slice(1).join(' – ')))].filter(d=>!P.some(p=>p.head.indexOf('Office – '+d)===0&&p.secs.WWC));
+  (wm.length?no:ok).push(wm.length?'Departemen dengan sampel wawancara belum dijadwalkan: '+wm.join(', '):'Semua departemen dengan sampel wawancara terjadwal');
   // area observasi
   const byArea={};MASTER.filter(i=>!S.plan.na[i.id]&&i.cp.some((c,k)=>c.m.includes('OBS')&&mActive(i,k,c,'OBS'))).forEach(it=>obsAreasFor(it,sm).forEach(a=>(byArea[a.nama]=byArea[a.nama]||[]).push(it.id)));
   const am=[],em=[];Object.keys(byArea).forEach(n=>{const rows=P.filter(p=>p.secs.OBS&&p.head.indexOf(n)>=0);if(!rows.length){am.push(n);return}
@@ -546,8 +545,9 @@ function syncCek(){const J=S.plan.jadwal||[];if(!J.length)return null;
   (am.length?no:ok).push(am.length?'Area di rencana belum dikunjungi di jadwal: '+am.join(', '):'Semua area observasi di rencana ('+Object.keys(byArea).length+') terjadwal');
   if(em.length)no.push('Area dikunjungi tetapi sub-elemen rencana belum tercantum: '+em.join('; '));
   // area di jadwal yang tidak ada di rencana
-  const known=new Set(sm.allAreas.map(a=>a.nama)),ex=[];P.forEach(p=>{if(!p.secs.OBS||/^Office/.test(p.head))return;const m=p.head.match(/\((.*)\)\s*$/);if(!m)return;m[1].split(/\s+dan\s+/).forEach(x=>{const n=x.split(' – ')[0].trim();if(n&&!known.has(n)&&!ex.includes(n))ex.push(n)})});
-  (ex.length?no:ok).push(ex.length?'Area di jadwal yang tidak ada di tabel Area rencana: '+ex.join(', '):'Tidak ada area di jadwal di luar rencana');
+  const nz=x=>String(x).toLowerCase().replace(/\s+/g,' ').trim(),known=new Set(sm.allAreas.map(a=>nz(a.nama))),grps=new Set(sm.allAreas.map(a=>nz(a.grup||''))),ex=[];
+  P.forEach(p=>{if(!p.secs.OBS||/^Office/.test(p.head))return;const m=p.head.match(/\((.*)\)\s*$/);if(!m)return;m[1].split(/\s+dan\s+/).forEach(x=>{const n=x.split(' – ')[0].trim();if(n&&!known.has(nz(n))){const t='"'+n+'" (hari '+p.r.h+(grps.has(nz(n))?', ini nama kelompok, bukan nama area':'')+')';if(!ex.includes(t))ex.push(t)}})});
+  (ex.length?no:ok).push(ex.length?'Area di jadwal yang tidak ada di tabel Area rencana: '+ex.join('; '):'Tidak ada area di jadwal di luar rencana');
   // auditor
   const au=auditorNames(),au2=[...new Set(J.map(r=>r.a).filter(a=>a&&a!=='Seluruh Anggota Tim'))],unk=au2.filter(a=>!au.includes(a)),idle=au.filter(a=>!au2.includes(a));
   (unk.length||idle.length?no:ok).push(unk.length||idle.length?'Auditor: '+(unk.length?'nama di jadwal tidak ada di tim ('+unk.join(', ')+')':'')+(unk.length&&idle.length?'; ':'')+(idle.length?'belum punya kegiatan ('+idle.join(', ')+')':''):'Seluruh auditor tim ('+au.length+') punya kegiatan');
@@ -556,6 +556,7 @@ function syncHTML(){const c=syncCek();if(!c)return '';
   return `<details ${c.no.length?'open':''} style="margin:8px 0"><summary><b>Kesinkronan rencana audit dan jadwal pelaksanaan:</b> ${c.no.length?'<span class="warn">'+c.no.length+' ketidaksesuaian</span>':'<span class="ok">sesuai</span>'}</summary>
   ${c.no.length?'<ul style="margin:6px 0 6px 18px">'+c.no.map(x=>'<li class="warn">'+esc(x)+'</li>').join('')+'</ul><p class="mu">Perbaiki dengan "Susun ulang otomatis" atau ubah barisnya di tabel jadwal; pemeriksaan ini dijalankan ulang setiap kali jadwal diubah.</p>':''}
   <ul style="margin:6px 0 6px 18px">${c.ok.map(x=>'<li class="ok">'+esc(x)+'</li>').join('')}</ul></details>`}
+function nsX(x){return Object.assign({},x,{k:String(x.k||'').split('\n').filter(l=>!/^Narasumber\s*:/i.test(l.trim())).join('\n')})}
 function tundaHTML(){const t=S.plan.jtunda||[];if(!t.length||!S.plan.jadwal.length)return '';
   return `<div class="note" style="border-left:4px solid #b4442a;margin:8px 0"><b>${t.length} kegiatan belum masuk jadwal</b> (urutan terendah dalam prioritas risiko):<ul style="margin:6px 0 6px 18px">${t.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>
   <span class="mu">Tanpa menambah hari atau auditor: matikan satu atau dua metode opsional, ubah mode sampel ke Ringkas, kurangi cakupan observasi, atau tambahkan baris manual di tabel jadwal (dua kegiatan boleh digabung pada satu sesi).</span></div>`}
@@ -568,7 +569,7 @@ function genJadwal(){const md=SMKP.mandays(MANDAY,Number(S.ba.pekerja)||0,S.ba.k
   if(S.plan.params.fill){const N=sm.allAreas.length,free=(T-1)*2*au.length-Math.max(1,depts.length);if(N&&free>sm.obsAreas.length){const k=Math.min(N,free);S.plan.params.obsCover=Math.min(100,Math.max(S.plan.params.obsCover,Math.round((k-0.5)/N*10000)/100));sm=samples();fillMsg=' Cakupan observasi dinaikkan ke '+sm.obsAreas.length+' dari '+N+' area.'}}
   MASTER.filter(i=>!S.plan.na[i.id]&&i.cp.some((c,k)=>c.m.includes('OBS')&&mActive(i,k,c,'OBS'))).forEach(it=>obsAreasFor(it,sm).forEach(a=>(byArea[a.nama]=byArea[a.nama]||[]).push(it.id)));
   const ukIds=metodeIds(['UKUR']);
-  const qO=[...(depts.length?depts:['seluruh departemen']).map(d=>'Office – '+d+(tdIds.length?'\nTinjauan Dokumen dan Rekaman\nElemen : '+idsCompact(tdIds):'')+(wwIds.length&&(stratDept.has(d)||!depts.length)?'\nWawancara'+(ns=>ns.length?'\nNarasumber : '+ns.join('; '):'')(sm.wwc.filter(x=>x.n>0&&x.key.split(' – ').slice(1).join(' – ')===d).map(x=>x.key.split(' – ')[0]+' ('+x.n+' orang)'))+'\nElemen : '+idsCompact(wwIds):'')),
+  const qO=[...(depts.length?depts:['seluruh departemen']).map(d=>'Office – '+d+(tdIds.length?'\nTinjauan Dokumen dan Rekaman\nElemen : '+idsCompact(tdIds):'')+(wwIds.length&&(stratDept.has(d)||!depts.length)?'\nWawancara\nElemen : '+idsCompact(wwIds):'')),
     ...(ukIds.length&&!sm.allAreas.some(a=>byArea[a.nama])?['Uji empiris\nElemen : '+idsCompact(ukIds)]:[])];
   const nmA=a=>a.nama+(a.pelaksana&&a.pelaksana!=='IUP'?' – '+a.pelaksana:'');
   let AE=sm.allAreas.filter(a=>byArea[a.nama]).map(a=>({g:a.grup||'Area',n:[nmA(a)],ids:[...byArea[a.nama]]}));
@@ -605,7 +606,7 @@ function raData(){const b=S.ba,pl=S.plan,sm=samples(),md=SMKP.mandays(MANDAY,Num
   const days=md?hariKerja(calDays(md)):[],tglH=h=>days[h-1]?hariNama(days[h-1]):'';
   const grp={};pl.areas.filter(a=>a.nama).forEach(a=>{(grp[a.grup||'Area']=grp[a.grup||'Area']||[]).push(a.nama+(a.pelaksana&&a.pelaksana!=='IUP'?' '+a.pelaksana:''))});
   const T=Math.max(0,...pl.jadwal.map(r=>Number(r.h)||0));
-  const hari=[];for(let h=1;h<=T;h++){const r=pl.jadwal.filter(x=>Number(x.h)===h);if(!r.length)continue;hari.push({label:'Hari '+(['Pertama','Kedua','Ketiga','Keempat','Kelima','Keenam','Ketujuh','Kedelapan','Kesembilan','Kesepuluh','Kesebelas','Kedua belas','Ketiga belas','Keempat belas','Kelima belas','Keenam belas','Ketujuh belas','Kedelapan belas','Kesembilan belas','Kedua puluh'][h-1]||'ke-'+h)+(tglH(h)?' ('+tglH(h)+')':''),h,first:h===1,last:h===T,pagi:r.filter(x=>x.s==='P'),siang:r.filter(x=>x.s!=='P')})}
+  const hari=[];for(let h=1;h<=T;h++){const r=pl.jadwal.filter(x=>Number(x.h)===h);if(!r.length)continue;hari.push({label:'Hari '+(['Pertama','Kedua','Ketiga','Keempat','Kelima','Keenam','Ketujuh','Kedelapan','Kesembilan','Kesepuluh','Kesebelas','Kedua belas','Ketiga belas','Keempat belas','Kelima belas','Keenam belas','Ketujuh belas','Kedelapan belas','Kesembilan belas','Kedua puluh'][h-1]||'ke-'+h)+(tglH(h)?' ('+tglH(h)+')':''),h,first:h===1,last:h===T,pagi:r.filter(x=>x.s==='P').map(nsX),siang:r.filter(x=>x.s!=='P').map(nsX)})}
   const ar=['Lead Auditor','Auditor'];const tim=b.tim2.filter(x=>x.nama);
   const items=MASTER.map(it=>({el:it.el,id:it.id,name:it.name,na:!!pl.na[it.id],m:pl.na[it.id]?[]:['TD','TR','WWC','KS','FGD','OBS','UKUR'].map(m=>{const cps=it.cp.map((c,i)=>({c,i})).filter(x=>x.c.m.includes(m)&&mActive(it,x.i,x.c,m));
      if(!cps.length)return null;const sampel=sampleLines(m,sm,it).map(l=>l.replace(/^!/,''));if((m==='TD'||m==='TR')&&!libLines(it,m).length)cps.forEach(x=>sampel.push('- '+cl(x.c.t)));return {m:MN[m],sampel}}).filter(Boolean)}));

@@ -316,15 +316,15 @@ function beritaAcara(d){
 function rencanaAudit(d){
   const A4={width:11906,height:16838},M={top:1134,bottom:1134,left:1134,right:1134},W=11906-2268,F='Arial',Z=20,CT=AlignmentType.CENTER;
   const r=(t,o)=>new TextRun(Object.assign({text:String(t==null?'':t),font:F,size:Z},o||{}));
-  const p=(t,o)=>{o=o||{};const ls=String(t==null?'':t).split('\n');return new Paragraph({alignment:o.al||AlignmentType.LEFT,keepNext:o.keepNext,spacing:{before:o.before||0,after:o.after==null?40:o.after},
+  const p=(t,o)=>{o=o||{};const ls=String(t==null?'':t).split('\n');return new Paragraph({alignment:o.al||AlignmentType.LEFT,keepNext:o.keepNext,pageBreakBefore:!!o.pb,spacing:{before:o.before||0,after:o.after==null?40:o.after},
     children:ls.flatMap((l,i)=>[r(l,{bold:o.b||(o.b1&&i===0),size:o.size}),...(i<ls.length-1?[new TextRun({break:1})]:[])])})};
-  const c=(t,w,o)=>{o=o||{};const kids=(Array.isArray(t)?t:[t]).map(x=>x instanceof Paragraph?x:p(x,{b:o.b,al:o.al,b1:o.b1}));
+  const c=(t,w,o)=>{o=o||{};const kids=(Array.isArray(t)?t:[t]).map(x=>x instanceof Paragraph?x:p(x,{b:o.b,al:o.al,b1:o.b1,keepNext:o.kn}));
     return new TableCell({width:{size:w,type:WidthType.DXA},columnSpan:o.span,borders:BR,verticalAlign:VerticalAlign.TOP,margins:{top:40,bottom:40,left:80,right:80},shading:o.fill?{type:ShadingType.CLEAR,fill:o.fill,color:'auto'}:undefined,children:kids})};
   const tb=(rows,w)=>new Table({width:{size:w.reduce((a,b)=>a+b,0),type:WidthType.DXA},columnWidths:w,rows});
-  const tr=(cells,h)=>new TableRow({cantSplit:true,tableHeader:!!h,children:cells});
+  const tr=(cells,h,sp)=>new TableRow({cantSplit:!sp,tableHeader:!!h,children:cells});
   const list=a=>a.length?a.map((x,i)=>p((a.length>1?(i+1)+'. ':'')+x,{after:20})):[p('-')];
   const out=[p('RENCANA AUDIT',{b:true,al:CT,size:26,after:20}),p('SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN',{b:true,al:CT,size:26,after:160})];
-  const w1=[2300,W-2300];const kv=(k,v)=>tr([c(k,w1[0],{b:true}),c(v,w1[1])]);
+  const w1=[2300,W-2300];const kv=(k,v)=>tr([c(k,w1[0],{b:true}),c(v,w1[1])],false,true);
   const lingkup=d.lingkup.flatMap(g=>[p(g.g,{b:true,after:10}),...g.a.map(x=>p('- '+x,{after:10}))]);
   out.push(tb([kv('Jenis Audit','Audit Internal Sistem Manajemen Keselamatan Pertambangan Mineral dan Batubara'),kv('Kriteria Audit','Lampiran II Keputusan Direktur Jenderal Mineral dan Batubara Nomor 185.K/37.04/DJB/2019'),
    kv('Nama Perusahaan',d.co),kv('Alamat',d.b.alamat||''),kv('Tanggal Pelaksanaan Audit',d.periode),kv('Tujuan Audit',list(d.tujuan)),kv('Ruang Lingkup Audit',lingkup.length?lingkup:[p('-')]),
@@ -332,27 +332,22 @@ function rencanaAudit(d){
    kv('Dokumentasi Relevan',list(['Manual Sistem Manajemen Keselamatan Pertambangan',...['Kebijakan','Perencanaan','Organisasi dan Personel','Implementasi','Pemantauan, Evaluasi, dan Tindak Lanjut','Dokumentasi','Tinjauan Manajemen dan Peningkatan Kinerja'].map(x=>'Dokumen dan Rekaman Elemen '+x)])),
    kv('Fasilitas',list(['Ruangan (fisik & virtual) untuk rapat pembukaan dan rapat penutupan audit, diskusi dengan auditi (jika diperlukan) serta penyusunan laporan.','Peralatan dan perlengkapan penunjang pelaksanaan audit, termasuk audit lapangan.','Pemandu untuk pelaksanaan kontak dan waktu untuk wawancara, pengaturan kunjungan untuk bagian lokasi atau organisasi tertentu, pemastian bahwa aturan yang terkait dengan prosedur keselamatan dan keamanan di lokasi diketahui dan diperhatikan oleh anggota tim audit, penyaksian audit atas nama auditi, dan pemberian penjelasan atau bantuan dalam pengumpulan informasi.','APD (Safety Helmet, Safety Glasses, Mask, dan Safety Shoes).','Sarana transportasi ke lokasi objek audit.'])),
    kv('Distribusi Laporan',list(d.distribusi))],w1));
-  if((d.objek||[]).length){out.push(new Paragraph({children:[new PageBreak()]}),p('OBJEK PRIORITAS VERIFIKASI LAPANGAN',{b:true,al:CT,size:24,after:20}),p('Berdasarkan Edaran Pelaksanaan Audit Internal SMKP Tahun '+(d.edTh||'')+' Nomor '+(d.edNo||'')+(d.edTgl?' tanggal '+d.edTgl:'')+', Lampiran V',{al:CT,after:140}));
-    const wo=[500,W-500-1500-2200,1500,2200],HO='D9D9D9';
-    out.push(new Table({width:{size:W,type:WidthType.DXA},columnWidths:wo,rows:[tr([c('No',wo[0],{b:true,al:CT,fill:HO}),c('Objek dan dasar pertimbangan',wo[1],{b:true,al:CT,fill:HO}),c('Sub-elemen terkait',wo[2],{b:true,al:CT,fill:HO}),c('Diverifikasi langsung pada sub-elemen',wo[3],{b:true,al:CT,fill:HO})]),
-      ...d.objek.map(o=>tr([c(String(o.n),wo[0],{al:CT}),c([p(o.t,{after:20}),p(o.d,{size:18})],wo[1]),c(o.r,wo[2]),c(o.v||'-',wo[3])]))]}))}
-  out.push(new Paragraph({children:[new PageBreak()]}));
-  out.push(p('SUSUNAN KEGIATAN PELAKSANAAN AUDIT',{b:true,al:CT,size:24,after:20}),p('SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN',{b:true,al:CT,size:24,after:140}));
+  out.push(p('SUSUNAN KEGIATAN PELAKSANAAN AUDIT',{b:true,al:CT,size:24,after:20,pb:1}),p('SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN',{b:true,al:CT,size:24,after:140}));
   const w2=[1700,W-1700-2000,2000],H='D9D9D9';
   const rows=[tr([c('Tanggal / Waktu',w2[0],{b:true,al:CT,fill:H}),c('Fungsi / Area / Departemen / Kegiatan yang akan diaudit (termasuk persyaratan terkait)',w2[1],{b:true,al:CT,fill:H}),c('Auditor',w2[2],{b:true,al:CT,fill:H})],true)];
   if(!d.hari.length)rows.push(tr([c('Belum disusun. Isi tanggal mulai Tahap II lalu gunakan Susun otomatis di web.',W,{span:3})]));
-  d.hari.forEach(h=>{rows.push(tr([c(h.label,W,{span:3,b:true,fill:'F2F2F2'})]));
+  d.hari.forEach(h=>{rows.push(tr([c(h.label,W,{span:3,b:true,fill:'F2F2F2',kn:true})]));
     if(h.first)rows.push(tr([c('08.00 s.d 09.00',w2[0]),c('Pelaksanaan Rapat Pembukaan',w2[1]),c('Seluruh Anggota Tim',w2[2])]));
     const act=a=>a.forEach(x=>rows.push(tr([c(x.w,w2[0]),c(x.k,w2[1],{b1:true}),c(x.a,w2[2])])));
     act(h.pagi);if(h.pagi.length||h.siang.length)rows.push(tr([c('12.00 s.d 13.00',w2[0]),c('ISHOMA',w2[1]),c('',w2[2])]));act(h.siang);
     if(!h.last)rows.push(tr([c('16.00 s.d 17.00',w2[0]),c('Penyelesaian Audit Hari '+h.h,w2[1]),c('',w2[2])]))});
-  out.push(tb(rows,w2));out.push(new Paragraph({children:[new PageBreak()]}));
-  out.push(p('METODE DAN SAMPEL AUDIT',{b:true,al:CT,size:24,after:20}),p('SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN',{b:true,al:CT,size:24,after:140}));
+  out.push(tb(rows,w2));
+  out.push(p('METODE DAN SAMPEL AUDIT',{b:true,al:CT,size:24,after:20,pb:1}),p('SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN',{b:true,al:CT,size:24,after:140}));
   const w3=[800,2400,1700,W-4900],mr=[tr([c('NO',w3[0],{b:true,al:CT,fill:H}),c('KRITERIA',w3[1],{b:true,al:CT,fill:H}),c('METODE AUDIT',w3[2],{b:true,al:CT,fill:H}),c('SAMPEL',w3[3],{b:true,al:CT,fill:H})],true)];
   let el='';
   d.items.forEach(it=>{if(it.el!==el){el=it.el;mr.push(tr([c(el+'   '+String(d.ELN[el]||'').toUpperCase(),W,{span:4,b:true,fill:'F2F2F2'})]))}
-    if(it.na||!it.m.length){mr.push(tr([c(it.id,w3[0],{b:true}),c(it.name,w3[1]),c('N/A',w3[2],{al:CT}),c('Tidak berlaku / dikecualikan',w3[3])]));return}
-    it.m.forEach((m,i)=>mr.push(tr([c(i===0?it.id:'',w3[0],{b:true}),c(i===0?it.name:'',w3[1]),c(m.m,w3[2]),c(m.sampel,w3[3])])))});
+    if(it.na||!it.m.length){mr.push(tr([c(it.id,w3[0],{b:true}),c(it.name,w3[1]),c('N/A',w3[2],{al:CT}),c('Tidak berlaku / dikecualikan',w3[3])],false,true));return}
+    it.m.forEach((m,i)=>mr.push(tr([c(i===0?it.id:'',w3[0],{b:true}),c(i===0?it.name:'',w3[1]),c(m.m,w3[2]),c(m.sampel,w3[3])],false,true)))});
   out.push(tb(mr,w3));
   out.push(p('Pengesahan Rencana Audit',{b:true,before:240,after:80,keepNext:true}));
   const w4=[1900,2900,2900,W-7700],sg=(j,n)=>new TableRow({cantSplit:true,height:{value:1500,rule:'atLeast'},children:[c(j,w4[0],{b:true}),c('\n\n'+(n||'')+'\n(Nama)',w4[1],{al:CT}),c('\n\n…………………………\n(Tanda Tangan)',w4[2],{al:CT}),c('\n\n'+(d.tglBA||'')+'\n(Tanggal)',w4[3],{al:CT})]});
