@@ -169,7 +169,8 @@ const frame=()=>new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;r()}};req
 async function busy(msg,fn){Busy.start(msg,true);try{await frame();return await fn()}finally{Busy.end()}}
 // ---------- Store: Apps Script bila dikonfigurasi, jika tidak localStorage ----------
 const Store={
-  role:'admin',cur(){try{return localStorage.getItem('smkp_cur')||'a1'}catch(e){return'a1'}},
+  role:'admin',_c:null,cur(){if(this._c)return this._c; // id audit dikunci per tab agar tab/halaman lain tidak bisa mengalihkan tujuan simpan
+    let id='';try{id=sessionStorage.getItem('smkp_cur_tab')||localStorage.getItem('smkp_cur')||''}catch(e){}id=id||'a1';try{sessionStorage.setItem('smkp_cur_tab',id)}catch(e){}this._c=id;return id},
   url(){try{return localStorage.getItem('smkp_url')||window.SMKP_DEFAULT_URL||''}catch(e){return window.SMKP_DEFAULT_URL||''}},
   key(){try{return sessionStorage.getItem('smkp_key')||''}catch(e){return''}},
   // nilai JSON besar dipecah ke beberapa sel (batas 45k karakter per sel)
@@ -246,7 +247,7 @@ async function load(){
   {const d=DEF.plan.params,pp=S.plan.params||{};S.plan.params=Object.assign({},d,pp,{on:Object.assign({},d.on,pp.on||{}),unit:Object.assign({},d.unit,pp.unit||{})});S.plan.mo=S.plan.mo||{};S.plan.jadwal=S.plan.jadwal||[];S.plan.oa=S.plan.oa||{};S.plan.lib=S.plan.lib||{};S.plan.obj=S.plan.obj||{};S.ba.nas=Object.assign({fr:0,sr:0,asr:0,mfr:0},S.ba.nas||{});if(!S.ba.faktor)S.ba.faktor=[0,0,0,0,0,0,0];S.ba.tpkkp=Object.assign({url:'',terakhir:'',data:null},S.ba.tpkkp||{});S.plan.pel=S.plan.pel||{};{const sv=m[K('ba')]||{};if(!sv.edaran&&window.EDARAN){const y=((S.ba.periode||'').match(/20\d\d/g)||[]).pop();S.ba.edaran=EDARAN.versi[y]?y:EDARAN.terbaru;if(!sv.batasLapor)S.ba.batasLapor=EDARAN.versi[S.ba.edaran].batasLapor}}}
   await lapLoad().catch(e=>toast('Gambar laporan gagal dimuat: '+e.message));
   const a=m[K('tl_auditi')]||{},v=m[K('tl_verif')]||{};S.tindaklanjut=a;for(const id in v)(S.tindaklanjut[id]=S.tindaklanjut[id]||{}).verif=v[id];
-  S._reg=m['connections']||[];S._index=m['index']||[];if(!S._index.find(x=>x.id===Store.cur())){S._index.push({id:Store.cur(),label:'Audit '+Store.cur()});if(Store.role==='admin')await Store.set('index',S._index).catch(()=>{})}}
+  S._reg=m['connections']||[];S._index=m['index']||[];if(!S._index.find(x=>x.id===Store.cur())){S._index.push({id:Store.cur(),label:'Audit '+Store.cur()});if(Store.role==='admin')await saveIndex(()=>{}).catch(()=>{})}}
 const CH=40000;
 function imgId(g){if(!g.id)g.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);return g.id}
 async function lapSave(){const L=S.lap,core=Object.assign({},L);
@@ -540,7 +541,7 @@ function syncCek(){const J=S.plan.jadwal||[];if(!J.length)return null;
   const depts=[...new Set(S.plan.manpower.map(x=>(x.dept||'').trim()).filter(Boolean))];
   const dm=depts.filter(d=>!P.some(p=>p.head.indexOf('Office – '+d)===0&&p.secs.TD));
   (dm.length?no:ok).push(dm.length?'Departemen belum dijadwalkan untuk tinjauan dokumen: '+dm.join(', '):'Semua departemen ('+depts.length+') terjadwal untuk tinjauan dokumen');
-  {const ds=deptList();if(ds.length){const orf=[...new Set([...exp.TD,...exp.WWC])].filter(id=>!ds.some(d=>relDept(d,id)));(orf.length?no:ok).push(orf.length?'Sub-elemen yang tidak relevan di departemen mana pun (tidak akan pernah diperiksa): '+idsCompact(orf):'Setiap sub-elemen relevan di sedikitnya satu departemen')}}
+  {const ds=deptList();if(ds.length){const orf=[...new Set([...exp.TD.filter(id=>!ds.some(d=>relMet(d,id,'TD')||relMet(d,id,'TR'))),...exp.WWC.filter(id=>!ds.some(d=>relMet(d,id,'WWC')))])];(orf.length?no:ok).push(orf.length?'Sub-elemen yang tidak relevan di departemen mana pun (tidak akan pernah diperiksa): '+idsCompact(orf):'Setiap sub-elemen relevan di sedikitnya satu departemen')}}
   // wawancara per departemen (jabatan/narasumber ditentukan dari sampel di Rencana Audit, tidak ditulis di jadwal)
   const wm=[...new Set(sm.wwc.filter(x=>x.n>0).map(x=>x.key.split(' – ').slice(1).join(' – ')))].filter(d=>!P.some(p=>p.head.indexOf('Office – '+d)===0&&p.secs.WWC));
   (wm.length?no:ok).push(wm.length?'Departemen dengan sampel wawancara belum dijadwalkan: '+wm.join(', '):'Semua departemen dengan sampel wawancara terjadwal');
@@ -573,14 +574,25 @@ function profOf(d){return((S.plan.deptProf||{})[d])||autoProf(d)}
 function relDept(d,id){const x=(S.plan.deptX||{})[d]||{},ids=t=>String(t||'').split(/[;,]/).map(v=>v.trim()).filter(Boolean);
   if(ids(x.on).includes(id))return true;if(ids(x.off).includes(id))return false;
   const p=profOf(d);if(p==='op'||p==='hse')return true;return !KANTOR_OFF.includes(id)||(p==='kantorp'&&id==='IV.1.3')}
+const ALLM=['TD','TR','WWC','OBS','UKUR','KS','FGD'];
+function mSpec(str){const o={};String(str||'').split(';').forEach(t=>{const p=t.split(':');if(p.length>1&&p[0].trim())o[p[0].trim()]=p[1].split(',').map(x=>x.trim().toUpperCase()).filter(Boolean)});return o}
+function relMet(d,id,m){const x=(S.plan.deptX||{})[d]||{},on=mSpec(x.mon),off=mSpec(x.moff);
+  if((on[id]||[]).includes(m))return true;if((off[id]||[]).includes(m))return false;
+  if(!relDept(d,id))return false;const p=profOf(d);
+  if(p==='kantor'&&/^IV\.3\./.test(id)&&m!=='WWC'&&m!=='KS'&&m!=='FGD')return false;   // dokumen, rekaman, dan observasi kesehatan kerja ada di HSE/HRGA, bukan di kantor pendukung
+  if(p==='op'&&['IV.3.1','IV.3.2','IV.3.6','IV.3.10'].includes(id)&&(m==='TD'||m==='TR'))return false; // rekaman medis dikelola HSE/HRGA/klinik
+  return true}
+function relMetsOf(d,it){return ALLM.filter(m=>hasMet(it,m)&&relMet(d,it.id,m))}
+function deptHas(d,it){if(!relDept(d,it.id))return false;if(!ALLM.some(m=>hasMet(it,m)))return true;return relMetsOf(d,it).length>0}
 function deptList(){return[...new Set((S.plan.manpower||[]).map(x=>(x.dept||'').trim()).filter(Boolean))]}
 function setDP(i,v){const d=deptList()[i];S.plan.deptProf=S.plan.deptProf||{};if(v==='auto')delete S.plan.deptProf[d];else S.plan.deptProf[d]=v;save('plan');render()}
 function setDX(i,f,v){const d=deptList()[i];S.plan.deptX=S.plan.deptX||{};(S.plan.deptX[d]=S.plan.deptX[d]||{})[f]=v;save('plan');if(S.plan.jadwal&&S.plan.jadwal.length)toast('Relevansi diubah; tekan "Susun ulang otomatis" agar jadwal mengikuti.');render()}
 function deptRelHTML(){const ds=deptList();if(!ds.length)return '';const act=MASTER.filter(i=>!S.plan.na[i.id]);
-  return `<h3>Relevansi sub-elemen per departemen</h3><p class="mu" style="margin-top:0">Menentukan sub-elemen yang diperiksa (tinjauan dokumen dan wawancara) pada tiap departemen di jadwal. Skor tetap satu per sub-elemen untuk seluruh perusahaan. Pilih profil lalu kecualikan atau tambahkan sub-elemen tertentu bila perlu (pisahkan dengan titik koma, misalnya IV.1.2; IV.4.1).</p>
-  <div><table><thead><tr><th>Departemen</th><th>Profil</th><th>Sub-elemen relevan</th><th>Kecualikan</th><th>Tambahkan</th></tr></thead><tbody>${ds.map((d,i)=>{const n=act.filter(x=>relDept(d,x.id)).length,x=(S.plan.deptX||{})[d]||{};
+  return `<h3>Relevansi sub-elemen per departemen</h3><p class="mu" style="margin-top:0">Menentukan sub-elemen yang diperiksa (tinjauan dokumen dan wawancara) pada tiap departemen di jadwal. Skor tetap satu per sub-elemen untuk seluruh perusahaan. Pilih profil lalu kecualikan atau tambahkan sub-elemen tertentu bila perlu (pisahkan dengan titik koma, misalnya IV.1.2; IV.4.1). Relevansi juga berlaku per metode: untuk mengecualikan metode tertentu pada sub-elemen, tulis ID:metode (TD, TR, WWC, OBS, UKUR, KS, FGD), misalnya IV.3.8:OBS,TD; IV.3.9:TR. Departemen pendukung otomatis tidak mendapat dokumen, rekaman, dan observasi kesehatan kerja (IV.3.x); departemen lapangan tidak mendapat rekaman medis (IV.3.1, 3.2, 3.6, 3.10), karena dikelola HSE, HRGA, atau klinik.</p>
+  <div><table><thead><tr><th>Departemen</th><th>Profil</th><th>Sub-elemen relevan</th><th>Kecualikan sub-elemen</th><th>Tambahkan sub-elemen</th><th>Kecualikan metode</th><th>Tambahkan metode</th></tr></thead><tbody>${ds.map((d,i)=>{const n=act.filter(x=>deptHas(d,x)).length,x=(S.plan.deptX||{})[d]||{};
     return `<tr><td>${esc(d)}</td><td><select onchange="setDP(${i},this.value)"><option value="auto" ${(S.plan.deptProf||{})[d]?'':'selected'}>Otomatis: ${PROF[autoProf(d)]}</option>${Object.keys(PROF).map(k=>`<option value="${k}" ${(S.plan.deptProf||{})[d]===k?'selected':''}>${PROF[k]}</option>`).join('')}</select></td><td>${n} dari ${act.length}</td>
-    <td><input value="${esc(x.off||'')}" onchange="setDX(${i},'off',this.value)" placeholder="mis. IV.4.1"></td><td><input value="${esc(x.on||'')}" onchange="setDX(${i},'on',this.value)" placeholder="mis. IV.1.2"></td></tr>`}).join('')}</tbody></table></div>`}
+    <td><input value="${esc(x.off||'')}" onchange="setDX(${i},'off',this.value)" placeholder="mis. IV.4.1"></td><td><input value="${esc(x.on||'')}" onchange="setDX(${i},'on',this.value)" placeholder="mis. IV.1.2"></td>
+    <td><input value="${esc(x.moff||'')}" onchange="setDX(${i},'moff',this.value)" placeholder="mis. IV.3.8:OBS,TD"></td><td><input value="${esc(x.mon||'')}" onchange="setDX(${i},'mon',this.value)" placeholder="mis. IV.3.9:OBS"></td></tr>`}).join('')}</tbody></table></div>`}
 function tundaHTML(){const t=S.plan.jtunda||[];if(!t.length||!S.plan.jadwal.length)return '';
   return `<div class="note" style="border-left:4px solid #b4442a;margin:8px 0"><b>${t.length} kegiatan belum masuk jadwal</b> (urutan terendah dalam prioritas risiko):<ul style="margin:6px 0 6px 18px">${t.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>
   <span class="mu">Tanpa menambah hari atau auditor: matikan satu atau dua metode opsional, ubah mode sampel ke Ringkas, kurangi cakupan observasi, atau tambahkan baris manual di tabel jadwal (dua kegiatan boleh digabung pada satu sesi).</span></div>`}
@@ -593,7 +605,7 @@ function genJadwal(){const md=SMKP.mandays(MANDAY,Number(S.ba.pekerja)||0,S.ba.k
   if(S.plan.params.fill){const N=sm.allAreas.length,free=(T-1)*2*au.length-Math.max(1,depts.length);if(N&&free>sm.obsAreas.length){const k=Math.min(N,free);S.plan.params.obsCover=Math.min(100,Math.max(S.plan.params.obsCover,Math.round((k-0.5)/N*10000)/100));sm=samples();fillMsg=' Cakupan observasi dinaikkan ke '+sm.obsAreas.length+' dari '+N+' area.'}}
   MASTER.filter(i=>!S.plan.na[i.id]&&i.cp.some((c,k)=>c.m.includes('OBS')&&mActive(i,k,c,'OBS'))).forEach(it=>obsAreasFor(it,sm).forEach(a=>(byArea[a.nama]=byArea[a.nama]||[]).push(it.id)));
   const ukIds=metodeIds(['UKUR']);
-  const qO=[...(depts.length?depts:['seluruh departemen']).map(d=>{const td=depts.length?tdIds.filter(id=>relDept(d,id)):tdIds,ww=depts.length?wwIds.filter(id=>relDept(d,id)):wwIds;return 'Office – '+d+(td.length?'\nTinjauan Dokumen dan Rekaman\nElemen : '+idsCompact(td):'')+(ww.length&&(stratDept.has(d)||!depts.length)?'\nWawancara\nElemen : '+idsCompact(ww):'')}),
+  const qO=[...(depts.length?depts:['seluruh departemen']).map(d=>{const td=depts.length?tdIds.filter(id=>relMet(d,id,'TD')||relMet(d,id,'TR')):tdIds,ww=depts.length?wwIds.filter(id=>relMet(d,id,'WWC')):wwIds;return 'Office – '+d+(td.length?'\nTinjauan Dokumen dan Rekaman\nElemen : '+idsCompact(td):'')+(ww.length&&(stratDept.has(d)||!depts.length)?'\nWawancara\nElemen : '+idsCompact(ww):'')}),
     ...(ukIds.length&&!sm.allAreas.some(a=>byArea[a.nama])?['Uji empiris\nElemen : '+idsCompact(ukIds)]:[])];
   const nmA=a=>a.nama+(a.pelaksana&&a.pelaksana!=='IUP'?' – '+a.pelaksana:'');
   let AE=sm.allAreas.filter(a=>byArea[a.nama]).map(a=>({g:a.grup||'Area',n:[nmA(a)],ids:[...byArea[a.nama]]}));
@@ -829,7 +841,7 @@ function kegList(){return (S.plan.jadwal||[]).map((r,i)=>({r,i,ids:actIds(r)})).
 function nScope(){const J=kegList();if(nKeg!==''&&!J.some(x=>String(x.i)===String(nKeg)))nKeg='';if(nDept&&!deptList().includes(nDept))nDept='';
   const K=nKeg!==''?J.find(x=>String(x.i)===String(nKeg)):null,segs=K?actSegs(K.r):[],kset=K?new Set(K.ids):null;
   const metOf=id=>{if(!K)return nMet?[nMet]:[];if(nMet)return [nMet];if(!nAuto)return [];let u=[];for(const sg of segs){if(!sg.ids.includes(id))continue;const m=segMet(sg.m);if(!m.length)return [];u=[...new Set([...u,...m])]}return u};
-  return {J,K,segs,metOf,inScope:i=>(!nDept||relDept(nDept,i.id))&&(!kset||kset.has(i.id))}}
+  return {J,K,segs,metOf,inScope:i=>(!nDept||deptHas(nDept,i))&&(!kset||kset.has(i.id))}}
 function jumpNext(){const sc=nScope(),cand=MASTER.filter(i=>!S.plan.na[i.id]&&sc.inScope(i)&&!filled(i.id));if(!cand.length){toast('Semua sub-elemen pada filter ini sudah terisi.');return}
   const ae=document.activeElement,cur=ae&&ae.closest?ae.closest('.item'):null,ci=cur?MASTER.findIndex(i=>i.id===cur.dataset.id):-1,nx=cand.find(i=>MASTER.indexOf(i)>ci)||cand[0];
   curEl=nx.el;nFilter='all';nQuery='';window._kf=nx.id;render().then(()=>restoreFocus(true))}
@@ -842,14 +854,15 @@ function tabNilai(){
   const q=nQuery.trim().toLowerCase(),sc=nScope(),{J,K,metOf,inScope}=sc;
   let items=MASTER.filter(i=>i.el===curEl);const nAll=items.length;items=items.filter(inScope);
   const poolEl=items.filter(i=>!S.plan.na[i.id]);
-  const shown=items.filter(i=>hasMetA(i,metOf(i.id))).filter(i=>{const k=kat(i),n=S.nilai[i.id],has=n&&n.v!==''&&n.v!=null;
+  const metEff=i=>{const base=metOf(i.id);if(!nDept)return {m:base,ok:true};const dm=relMetsOf(nDept,i);if(!ALLM.some(m=>hasMet(i,m)))return {m:base,ok:true};const m=base.length?base.filter(x=>dm.includes(x)):dm;return {m,ok:dm.length>0&&m.length>0}};
+  const shown=items.filter(i=>{const e=metEff(i);return e.ok&&hasMetA(i,e.m)}).filter(i=>{const k=kat(i),n=S.nilai[i.id],has=n&&n.v!==''&&n.v!=null;
     if(nFilter==='todo'&&(has||S.plan.na[i.id]))return false;if(nFilter==='nc'&&!(k&&k!=='POSITIF'))return false;if(nFilter==='pos'&&k!=='POSITIF')return false;
     return !q||(i.id+' '+i.name).toLowerCase().includes(q)});
   const sk=SMKP.skor(MASTER.map(i=>({id:i.id,element:i.el,max:Number(i.max),nilai:nilaiMap()[i.id]}))),e=sk.el[curEl]||{sum:0,max:0,pct:0};
   const tabs=Object.keys(ELN).map(x=>{const p=MASTER.filter(i=>i.el===x&&!S.plan.na[i.id]&&inScope(i)),f=p.filter(i=>filled(i.id)).length;return `<button class="chipb ${x==curEl?'on':''}" ${p.length?'':'style="opacity:.45"'} onclick="curEl='${x}';render()" title="${ELN[x]}">${x}<small>${f}/${p.length}</small></button>`}).join('');
   const title=x=>'Hari '+x.r.h+' · '+(x.r.w||'')+' · '+String(x.r.k).split('\n')[0]+(x.r.a?' ('+x.r.a+')':'');
   const kegSel=J.length?`<select style="width:340px;max-width:100%" onchange="nKeg=this.value;render()" aria-label="Filter kegiatan" title="Saring menurut kegiatan di jadwal pelaksanaan audit"><option value="">Kegiatan: semua</option>${J.map(x=>`<option value="${x.i}" ${String(x.i)===String(nKeg)?'selected':''}>${esc(title(x))} — ${x.ids.filter(filled).length}/${x.ids.length}</option>`).join('')}</select>`:'';
-  const note=[];if(nDept)note.push(`Departemen <b>${esc(nDept)}</b>: ${items.length} dari ${nAll} sub-elemen elemen ${curEl} relevan (profil ${PROF[profOf(nDept)]}).`);
+  const note=[];if(nDept)note.push(`Departemen <b>${esc(nDept)}</b>: ${items.length} dari ${nAll} sub-elemen elemen ${curEl} relevan (profil ${PROF[profOf(nDept)]}); hanya checkpoint dengan metode yang relevan untuk departemen ini yang ditampilkan.`);
   if(K)note.push(`Kegiatan <b>${esc(title(K))}</b>: ${K.ids.filter(filled).length} dari ${K.ids.length} sub-elemen terisi. Checkpoint yang tampil mengikuti metode kegiatan ini.`);
   return `<div class="nsticky"><div class="bar"><div class="seg">${tabs}</div>
   <span class="mu" style="margin-left:auto">Elemen ${curEl}: <b>${e.sum}/${e.max}</b> · total audit <b>${sk.total.toFixed(2)}%</b></span><button class="btn s" onclick="jumpNext()" title="Lompat ke sub-elemen berikutnya yang belum diisi (sesuai filter)">Lompat ke belum diisi →</button></div></div>
@@ -859,7 +872,7 @@ function tabNilai(){
   ${note.length?`<p class="mu" style="margin:4px 0">${note.join('<br>')}</p>`:''}
   ${metBar(poolEl,!!K)}
   <p class="mu" style="margin:2px 0 6px">Pintasan: klik sub-elemen lalu tekan <b>angka nilai</b> (0, 1, 2…) untuk memberi nilai, <b>↑ ↓</b> untuk pindah baris.</p>
-  ${shown.length?wrapC(itemsHTML(shown,i=>{if(K){nMetX=metOf(i.id);if(!nMetX.length)nMetX=null}const h=itemHTML(i);nMetX=null;return h})):'<div class="empty">Tidak ada sub-elemen yang cocok dengan filter ini.</div>'}`}
+  ${shown.length?wrapC(itemsHTML(shown,i=>{if(K||nDept){nMetX=metEff(i).m;if(!nMetX.length)nMetX=null}const h=itemHTML(i);nMetX=null;return h})):'<div class="empty">Tidak ada sub-elemen yang cocok dengan filter ini.</div>'}`}
 
 // ---------- Temuan ----------
 function temuan(){
@@ -1069,14 +1082,19 @@ function snapshot(){const nm=nilaiMap(),items=MASTER.map(i=>({id:i.id,element:i.
   const kt={};MASTER.forEach(i=>{const k=kat(i);if(k)kt[i.id]=k});
   return {id:Store.cur(),label:((S._index||[]).find(x=>x.id===Store.cur())||{}).label||('Audit '+Store.cur()),auditi:S.ba.auditi,total:r.total,el,nilai:nm,kat:kt,nc:T.map(x=>({id:x.it.id,no:x.no,k:x.k})),tgl:new Date().toISOString().slice(0,10)}}
 async function arsipkan(){if(!confirm('Simpan snapshot nilai audit ini sebagai arsip untuk perbandingan?'))return;
-  try{const sn=snapshot();await Store.set('snap/'+sn.id,sn);const ix=S._index.find(x=>x.id===sn.id);ix.total=sn.total;ix.tgl=sn.tgl;await Store.set('index',S._index);toast('Snapshot tersimpan');render()}catch(e){toast('Gagal: '+e.message)}}
+  try{const sn=snapshot();await Store.set('snap/'+sn.id,sn);await saveIndex(ix=>{const e=ix.find(x=>x.id===sn.id);e.total=sn.total;e.tgl=sn.tgl});toast('Snapshot tersimpan');render()}catch(e){toast('Gagal: '+e.message)}}
 async function kunciAudit(){if(!confirm('Kunci audit ini? Nilai, rencana, dan laporan tidak bisa diubah lagi (hanya tindak lanjut). Snapshot arsip dibuat otomatis.'))return;
-  try{const sn=snapshot();await Store.set('snap/'+sn.id,sn);const ix=S._index.find(x=>x.id===sn.id);Object.assign(ix,{total:sn.total,tgl:sn.tgl,locked:1});await Store.set('index',S._index);toast('Audit dikunci');render()}catch(e){toast('Gagal: '+e.message)}}
-async function bukaKunci(){if(!confirm('Buka kunci audit ini?'))return;try{const ix=S._index.find(x=>x.id===Store.cur());delete ix.locked;await Store.set('index',S._index);toast('Kunci dibuka');render()}catch(e){toast('Gagal: '+e.message)}}
+  try{const sn=snapshot();await Store.set('snap/'+sn.id,sn);await saveIndex(ix=>{Object.assign(ix.find(x=>x.id===sn.id),{total:sn.total,tgl:sn.tgl,locked:1})});toast('Audit dikunci');render()}catch(e){toast('Gagal: '+e.message)}}
+async function bukaKunci(){if(!confirm('Buka kunci audit ini?'))return;try{await saveIndex(ix=>{delete ix.find(x=>x.id===Store.cur()).locked});toast('Kunci dibuka');render()}catch(e){toast('Gagal: '+e.message)}}
 async function auditBaru(){const id='a'+Date.now().toString(36);const lbl=prompt('Nama audit baru (mis. PT Priamanaya Energi – 2026):');if(!lbl)return;
-  try{S._index.push({id,label:lbl});await Store.set('index',S._index);localStorage.setItem('smkp_cur',id);location.reload()}catch(e){toast('Gagal: '+e.message)}}
-async function ubahNamaAudit(){const ix=S._index.find(x=>x.id===Store.cur());const n=prompt('Nama audit (tampil di daftar audit; tidak mengubah Periode audit di Berita Acara):',ix.label);if(!n||!n.trim())return;ix.label=n.trim();try{await Store.set('index',S._index);toast('Nama audit diubah');render()}catch(e){toast('Gagal: '+e.message)}}
-function pilihAudit(id){localStorage.setItem('smkp_cur',id);location.reload()}
+  try{await flushAll();await saveIndex(ix=>ix.push({id,label:lbl}));await gantiAudit(id)}catch(e){toast('Gagal: '+e.message)}}
+async function ubahNamaAudit(){const ix=S._index.find(x=>x.id===Store.cur());const n=prompt('Nama audit (tampil di daftar audit; tidak mengubah Periode audit di Berita Acara):',ix.label);if(!n||!n.trim())return;try{await saveIndex(ix=>{ix.find(x=>x.id===Store.cur()).label=n.trim()});toast('Nama audit diubah');render()}catch(e){toast('Gagal: '+e.message)}}
+async function flushAll(){for(const k of Object.keys(dirty)){clearTimeout(pend[k]);await doSave(k)}return !Object.keys(dirty).length}
+async function gantiAudit(id){if(Object.keys(dirty).length&&!(await flushAll())&&!confirm('Masih ada perubahan yang belum tersimpan ke cloud pada audit ini. Perubahan itu disimpan sebagai cadangan di perangkat ini dan bisa dipulihkan saat audit ini dibuka lagi. Tetap pindah audit?'))return false;
+  try{sessionStorage.setItem('smkp_cur_tab',id);localStorage.setItem('smkp_cur',id)}catch(e){}location.reload();return true}
+function pilihAudit(id){if(id===Store.cur())return;gantiAudit(id).then(ok=>{if(ok===false)$('#auditSel').value=Store.cur()})}
+async function saveIndex(fn){const fresh=(await Store.get('index'))||[],mine=(S._index||[]).find(x=>x.id===Store.cur());S._index=Array.isArray(fresh)?fresh:[];
+  if(!S._index.find(x=>x.id===Store.cur()))S._index.push(mine||{id:Store.cur(),label:'Audit '+Store.cur()});fn(S._index);await Store.set('index',S._index)}
 let cmpA='',cmpB='live';
 async function getSnap(id){return id==='live'?snapshot():await Store.get('snap/'+id)}
 async function tabCmp(){
