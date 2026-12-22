@@ -31,6 +31,7 @@ select option,select optgroup{background:var(--surface);color:var(--ink)}
 :root[data-theme="dark"]{color-scheme:dark}:root[data-theme="light"]{color-scheme:light}
 @media(prefers-color-scheme:dark){:root[data-theme="auto"]{color-scheme:dark}}
 .ptab td{padding:6px 8px;vertical-align:top}.ptab tr.elh td{background:var(--sel,#eef4f1);padding:6px 10px;border-top:2px solid var(--line)}.ptab tr.nar td{opacity:.55}.ptab .pill{margin:0 4px 2px 0;font-size:12px}.ptab details{margin-top:2px}
+.nsticky{position:sticky;top:0;z-index:6;background:var(--bg);padding:6px 0;border-bottom:1px solid var(--line)}.item:focus-visible{outline:2px solid var(--pri);outline-offset:-2px}
 .cmp{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}.cmp .item{margin:0;border-radius:0;border-width:0 0 1px 0;border-left-width:4px;padding:6px 12px;content-visibility:auto;contain-intrinsic-size:auto 52px}
 .cmp .item:nth-child(even){background:color-mix(in srgb,var(--surface) 94%,var(--line))}.cmp .item .hd{align-items:center;gap:8px}.cmp .item .tt{font-size:14px;line-height:1.35;min-width:200px}.cmp .item .rub{font-size:13px;margin:2px 0}.cmp details.sh{margin:2px 0}.cmp .ncv{margin:6px 0}.cmp .ncv textarea{min-height:44px}.cmp .item .score button{min-width:30px;height:30px;padding:0 6px}.cmp .item details>summary{font-size:13px;padding:2px 0}.cmp .subhd{margin:0!important;border-radius:0!important}
 
@@ -704,7 +705,7 @@ function tabPlan(){
 let VIEW={plan:'ringkas',nilai:'ringkas'};try{const v=JSON.parse(localStorage.getItem('smkp:view')||'null');if(v)VIEW=Object.assign(VIEW,v)}catch(e){}
 function setView(k,v){VIEW[k]=v;try{localStorage.setItem('smkp:view',JSON.stringify(VIEW))}catch(e){}render()}
 function viewBar(k){return `<div class="seg" style="display:flex;gap:4px;align-items:center;margin:4px 0 8px"><span class="mu">Tampilan:</span><button class="chipb ${VIEW[k]==='ringkas'?'on':''}" onclick="setView('${k}','ringkas')">Tabel ringkas</button><button class="chipb ${VIEW[k]!=='ringkas'?'on':''}" onclick="setView('${k}','rinci')">Rinci</button></div>`}
-const wrapC=h=>VIEW.nilai==='ringkas'?'<div class="cmp">'+h+'</div>':h;
+const wrapC=h=>'<div class="cmp">'+h+'</div>';
 function shortM(it,m,sm){switch(m){case 'TD':{const n=libLines(it,'TD').length;return n?n+' dokumen':'semua dokumen'}case 'TR':{const n=libLines(it,'TR').length;return n?n+' rekaman':'rekaman '+sm.p.periodeTR}
   case 'WWC':{const n=libLines(it,'WWC').length;return n?n+' narasumber':sm.nW+' orang'}case 'KS':return sm.ks+' responden';case 'FGD':return '1 sesi';case 'OBS':return obsAreasFor(it,sm).length+' area';case 'UKUR':{const n=libLines(it,'UKUR').length;return n?n+' objek':'area risiko tinggi'}}return ''}
 const LZ=10;
@@ -736,7 +737,7 @@ let _nilT;
 function setNil(id,v){const it=MASTER.find(i=>i.id===id);NV(id).v=v===''?'':Number(v);save('nilai');
   const g=document.querySelector('.score[aria-label="Nilai '+id+'"]');
   if(g&&it){const nv=v===''?null:Number(v);g.querySelectorAll('button').forEach((b,i)=>{const on=i===nv;b.className=on?'on '+scCls(i,Number(it.max)):'';b.setAttribute('aria-pressed',on);b.setAttribute('onclick',"setNil('"+id+"',"+(on?"''":i)+")")})}
-  clearTimeout(_nilT);_nilT=setTimeout(render,180)}
+  clearTimeout(_nilT);_nilT=setTimeout(async()=>{await render();restoreFocus()},180)}
 
 // ---------- Catatan bukti TPKKP pada checkpoint terkait ----------
 const TPK={'II.1#1':'penelaahan','II.4#3':'program','VII.2#1':'rtm'};
@@ -804,9 +805,9 @@ function itemHTML(it){const na=S.plan.na[it.id],n=S.nilai[it.id]||{},k=kat(it),l
    <div class="row" style="margin:6px 0 0"><select style="width:140px" aria-label="Status checkpoint ${i+1}" onchange="setCp('${it.id}',${i},'st',this.value)">${['','Sesuai','Sebagian','Tidak sesuai'].map(o=>`<option ${o==r.st?'selected':''}>${o}</option>`).join('')}</select><input style="flex:1;min-width:220px" placeholder="Bukti: dokumen, rekaman, area, narasumber, dan jumlah sampel" value="${esc(r.bukti)}" oninput="setCp('${it.id}',${i},'bukti',this.value)"></div></div>`}).join('')}`,ncA=`<div><label>Masalah (untuk uraian ketidaksesuaian)</label><textarea oninput="setF('${it.id}','masalah',this.value)">${esc(n.masalah)}</textarea></div>
   <div><label>Lokasi dan pelaksana</label><textarea oninput="setF('${it.id}','lokasi',this.value)">${esc(n.lokasi)}</textarea></div>`,ncB=`<div><label>Lokasi diperiksa / lokasi dengan temuan (&gt;30% jadi Mayor)</label>${locHTML(it,n)}<div class="row" style="margin:0"><input type="number" style="width:90px" value="${esc(n.locTot||'')}" oninput="setF('${it.id}','locTot',this.value)" onchange="render()"> / <input type="number" style="width:90px" value="${esc(n.locNC||'')}" oninput="setF('${it.id}','locNC',this.value)" onchange="render()">${loc30(n)?'<span class="warn">&gt;30% → Mayor</span>':''}</div>
   <label>Eskalasi manual</label><select onchange="setF('${it.id}','esc',this.value);render()">${['','Mayor','Kritikal'].map(o=>`<option ${o==n.esc?'selected':''}>${o}</option>`).join('')}</select></div>`,rubAll=`${(it.var?it.var.map(x=>`<div class="mu" style="margin-top:6px"><b>${esc(x.label)}</b></div>`+(x.lv||[]).map((t,v)=>t&&v<=it.max?`<div class="rub"><b>${v}</b> ${esc(cl(t))}</div>`:'').join('')).join(''):lv.map((t,v)=>t&&v<=it.max?`<div class="rub"><b>${v}</b> ${esc(cl(t))}</div>`:'').join(''))}`;
-  return `<div class="item ${na?'':(k||'')}" style="${na?'opacity:.55':''}"><div class="hd"><div class="tt"><span class="id">${it.id}</span>${esc(it.name)} <span class="mu">· maks ${it.max}</span></div>
+  return `<div class="item ${na?'':(k||'')}" id="it-${it.id}" data-id="${it.id}" tabindex="0" style="${na?'opacity:.55':''}"><div class="hd"><div class="tt"><span class="id">${it.id}</span>${esc(it.name)} <span class="mu">· maks ${it.max}</span></div>
   ${na?'<span class="tag NA">N/A – dikeluarkan dari penilaian</span>':`<div class="score" role="group" aria-label="Nilai ${it.id}">${Array.from({length:Number(it.max)+1},(_,v)=>`<button type="button" class="${cur===v?'on '+scCls(v,Number(it.max)):''}" aria-pressed="${cur===v}" onclick="setNil('${it.id}',${cur===v?"''":v})">${v}</button>`).join('')}</div>${k?`<span class="tag ${k}">${k==='POSITIF'?'Sesuai':k[0]+k.slice(1).toLowerCase()}</span>`:''}`}</div>
-  ${na?'':(VIEW.nilai==='ringkas'?`${rub}${showNC?`<div class="g2 ncv">${ncA}</div>`:''}<details class="sh"><summary>Rubrik semua nilai</summary>${rubAll}</details><details class="sh" ${curMet().length?'open':''}><summary>Checkpoint dan informasi rinci${curMet().length?' – metode '+curMet().map(m=>MN[m]).join(' / '):''}</summary>${cpB}${showNC?'':`<div class="g2">${ncA}</div>`}<div class="g2">${ncB}</div></details>`:`${rub}<details ${curMet().length?'open':''}><summary>Checkpoint, bukti, dan rubrik lengkap${curMet().length?' – metode '+curMet().map(m=>MN[m]).join(' / '):''}</summary>
+  ${na?'':(true?`${rub}${showNC?`<div class="g2 ncv">${ncA}</div>`:''}<details class="sh"><summary>Rubrik semua nilai</summary>${rubAll}</details><details class="sh"><summary>Checkpoint dan informasi rinci${curMet().length?' – metode '+curMet().map(m=>MN[m]).join(' / '):''}</summary>${cpB}${showNC?'':`<div class="g2">${ncA}</div>`}<div class="g2">${ncB}</div></details>`:`${rub}<details ${curMet().length?'open':''}><summary>Checkpoint, bukti, dan rubrik lengkap${curMet().length?' – metode '+curMet().map(m=>MN[m]).join(' / '):''}</summary>
   <p class="mu" style="margin:8px 0 4px">Checkpoint kriteria nilai tertinggi – metode sesuai tabel sampel Rencana Audit.</p>
   ${it.cp.map((c,i)=>{if(curMet().length&&!curMet().some(m=>c.m.includes(m)&&mActive(it,i,c,m)))return '';const r=(n.cp||{})[i]||{};return `<div class="cp">${i+1}. ${esc(cl(c.t))}${detHTML(it,i)}${tpNote(it,i,1)}<div>${c.m.map(m=>`<span class="pill ${mActive(it,i,c,m)?'':'off'}" title="${mActive(it,i,c,m)?'diambil':'tidak diambil (ubah di Rencana Audit)'}">${MN[m]}</span>`).join('')}</div>
    <div class="row" style="margin:6px 0 0"><select style="width:140px" aria-label="Status checkpoint ${i+1}" onchange="setCp('${it.id}',${i},'st',this.value)">${['','Sesuai','Sebagian','Tidak sesuai'].map(o=>`<option ${o==r.st?'selected':''}>${o}</option>`).join('')}</select><input style="flex:1;min-width:220px" placeholder="Bukti: dokumen, rekaman, area, narasumber, dan jumlah sampel" value="${esc(r.bukti)}" oninput="setCp('${it.id}',${i},'bukti',this.value)"></div></div>`}).join('')}
@@ -817,56 +818,48 @@ function itemHTML(it){const na=S.plan.na[it.id],n=S.nilai[it.id]||{},k=kat(it),l
   <h3>Rubrik lengkap</h3>${(it.var?it.var.map(x=>`<div class="mu" style="margin-top:6px"><b>${esc(x.label)}</b></div>`+(x.lv||[]).map((t,v)=>t&&v<=it.max?`<div class="rub"><b>${v}</b> ${esc(cl(t))}</div>`:'').join('')).join(''):lv.map((t,v)=>t&&v<=it.max?`<div class="rub"><b>${v}</b> ${esc(cl(t))}</div>`:'').join(''))}</details>`)}</div>`}
 
 // ---------- Penilaian menurut jadwal audit ----------
-let nMode='el',nAct=0,nActEl='';
+
 function actSegs(r){const out=[];let m='';String(r.k||'').split('\n').forEach(l=>{l=l.trim();const x=/^Elemen\s*:\s*(.+)$/.exec(l);
   if(!x){if(/^(Tinjauan Dokumen|Wawancara|Observasi|Uji empiris)/i.test(l))m=l;return}
   const ids=[];x[1].split(';').map(t=>t.trim()).forEach(t=>{if(ELN[t])ids.push(...MASTER.filter(i=>i.el===t&&!S.plan.na[i.id]).map(i=>i.id));else if(MASTER.find(i=>i.id===t))ids.push(t)});out.push({m,ids})});return out}
 function actIds(r){return [...new Set(actSegs(r).flatMap(x=>x.ids))]}
 const filled=id=>{const n=S.nilai[id];return S.plan.na[id]||(n&&n.v!==''&&n.v!=null)};
-function modeBar(){return `<div class="seg" style="display:flex;gap:4px;margin-bottom:8px"><button class="chipb ${nMode==='el'?'on':''}" onclick="nMode='el';render()">Menurut elemen</button><button class="chipb ${nMode==='jadwal'?'on':''}" onclick="nMode='jadwal';render()">Menurut jadwal audit</button></div>`}
-function tabNilaiJadwal(){
-  const J=(S.plan.jadwal||[]).map((r,i)=>({r,i,ids:actIds(r)})).filter(x=>x.ids.length);
-  if(!J.length)return modeBar()+`<div class="empty">Belum ada jadwal dengan kegiatan penilaian. Susun jadwal di tab Rencana Audit (tombol "Susun otomatis"), lalu kembali ke sini.</div>`;
-  if(nAct>=J.length)nAct=0;const cur=J[nAct],r=cur.r,segs=actSegs(r),q=nQuery.trim().toLowerCase();
-  const prog=x=>{const f=x.ids.filter(filled).length;return f+'/'+x.ids.length};
-  const title=x=>'Hari '+x.r.h+' · '+(x.r.w||'')+' · '+String(x.r.k).split('\n')[0]+(x.r.a?' ('+x.r.a+')':'');
-  const tot=[...new Set(J.flatMap(x=>x.ids))],done=tot.filter(filled).length;
-  const els=Object.keys(ELN).filter(e=>segs.some(sg=>sg.ids.some(id=>MASTER.find(i=>i.id===id).el===e)));if(!els.includes(nActEl))nActEl=els[0]||'';
-  const uniq=[...new Set(segs.flatMap(sg=>sg.ids))],segs2=nMet?[{m:'Metode '+MN[nMet]+' (semua kegiatan hari ini)',ids:uniq}]:segs;
-  const seen=new Set(),metOf=id=>{if(nMet)return [nMet];if(!nAuto)return [];let u=[];for(const sg of segs){if(!sg.ids.includes(id))continue;const m=segMet(sg.m);if(!m.length)return [];u=[...new Set([...u,...m])]}return u};
-  const secs=segs2.map(sg=>{const its=sg.ids.filter(id=>!seen.has(id)).map(id=>MASTER.find(i=>i.id===id)).filter(Boolean).filter(i=>i.el===nActEl);its.forEach(i=>seen.add(i.id));
-    if(!its.length)return '';
-    const shown=its.filter(i=>hasMetA(i,metOf(i.id))).filter(i=>{const k=kat(i),n=S.nilai[i.id],has=n&&n.v!==''&&n.v!=null;
-      if(nFilter==='todo'&&(has||S.plan.na[i.id]))return false;if(nFilter==='nc'&&!(k&&k!=='POSITIF'))return false;if(nFilter==='pos'&&k!=='POSITIF')return false;return !q||(i.id+' '+i.name).toLowerCase().includes(q)});
-    const html=itemsHTML(shown,i=>{nMetX=metOf(i.id);if(!nMetX.length)nMetX=null;const h=itemHTML(i);nMetX=null;return h});
-    return `<h3 style="margin:14px 0 6px">${esc(sg.m||'Kegiatan')} <span class="mu">– elemen ${nActEl}: ${its.filter(i=>filled(i.id)).length} dari ${its.length} sub elemen terisi</span></h3>${shown.length?wrapC(html):'<div class="empty">Tidak ada sub-elemen yang cocok dengan filter ini.</div>'}`}).join('');
-  return modeBar()+viewBar('nilai')+`<div class="row" style="align-items:flex-end"><div style="flex:1;min-width:260px"><label>Kegiatan menurut jadwal (${J.length} kegiatan)</label><select onchange="nAct=Number(this.value);render()">${J.map((x,i)=>`<option value="${i}" ${i===nAct?'selected':''}>${esc(title(x))} — ${prog(x)} terisi</option>`).join('')}</select></div>
-   <button class="btn s" onclick="nAct=Math.max(0,nAct-1);render()" ${nAct?'':'disabled'}>← Sebelumnya</button><button class="btn s" onclick="nAct=Math.min(${J.length-1},nAct+1);render()" ${nAct<J.length-1?'':'disabled'}>Berikutnya →</button></div>
-  <p class="mu">Seluruh jadwal: <b>${done} dari ${tot.length}</b> sub elemen yang dijadwalkan sudah dinilai. Nilai yang diisi di sini tersimpan sama seperti di tampilan per elemen.</p>
-  <div class="row"><h2 style="margin:0;flex:1;min-width:220px">Hari ${r.h} · ${esc(r.w||'')}</h2><div class="seg" style="display:flex;gap:4px">${[['all','Semua'],['todo','Belum diisi'],['nc','Ketidaksesuaian'],['pos','Sesuai']].map(([v,l])=>`<button class="chipb ${nFilter===v?'on':''}" onclick="nFilter='${v}';render()">${l}</button>`).join('')}</div>
-   <input type="search" style="width:220px" placeholder="Cari sub-elemen" value="${esc(nQuery)}" oninput="nQuery=this.value;clearTimeout(window.__nq);window.__nq=setTimeout(render,250)" aria-label="Cari sub-elemen"></div>
-  <div class="seg" style="display:flex;gap:4px;margin:6px 0">${els.map(e=>{const all=segs.flatMap(sg=>sg.ids).filter(id=>MASTER.find(i=>i.id===id).el===e);return `<button class="chipb ${e===nActEl?'on':''}" onclick="nActEl='${e}';render()" title="${ELN[e]}">${e}<small>${all.filter(filled).length}/${all.length}</small></button>`}).join('')}</div>
-  ${metBar(uniq.map(id=>MASTER.find(i=>i.id===id)).filter(i=>i&&i.el===nActEl),1)}
-  <p style="margin:6px 0"><b>${esc(String(r.k).split('\n').filter(l=>!/^Elemen\s*:/.test(l)).join(' · '))}</b>${r.a?' <span class="mu">— auditor: '+esc(r.a)+'</span>':''}</p>${secs}`}
+let nKeg='';
+function kegList(){return (S.plan.jadwal||[]).map((r,i)=>({r,i,ids:actIds(r)})).filter(x=>x.ids.length)}
+function nScope(){const J=kegList();if(nKeg!==''&&!J.some(x=>String(x.i)===String(nKeg)))nKeg='';if(nDept&&!deptList().includes(nDept))nDept='';
+  const K=nKeg!==''?J.find(x=>String(x.i)===String(nKeg)):null,segs=K?actSegs(K.r):[],kset=K?new Set(K.ids):null;
+  const metOf=id=>{if(!K)return nMet?[nMet]:[];if(nMet)return [nMet];if(!nAuto)return [];let u=[];for(const sg of segs){if(!sg.ids.includes(id))continue;const m=segMet(sg.m);if(!m.length)return [];u=[...new Set([...u,...m])]}return u};
+  return {J,K,segs,metOf,inScope:i=>(!nDept||relDept(nDept,i.id))&&(!kset||kset.has(i.id))}}
+function jumpNext(){const sc=nScope(),cand=MASTER.filter(i=>!S.plan.na[i.id]&&sc.inScope(i)&&!filled(i.id));if(!cand.length){toast('Semua sub-elemen pada filter ini sudah terisi.');return}
+  const ae=document.activeElement,cur=ae&&ae.closest?ae.closest('.item'):null,ci=cur?MASTER.findIndex(i=>i.id===cur.dataset.id):-1,nx=cand.find(i=>MASTER.indexOf(i)>ci)||cand[0];
+  curEl=nx.el;nFilter='all';nQuery='';window._kf=nx.id;render().then(()=>restoreFocus(true))}
+function restoreFocus(c){const id=window._kf;if(!id)return;const el=document.getElementById('it-'+id);if(el){el.focus({preventScroll:true});el.scrollIntoView({block:c===true?'center':'nearest'})}window._kf=null}
+document.addEventListener('keydown',e=>{const it=e.target&&e.target.closest?e.target.closest('.cmp .item'):null;if(!it||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
+  const id=it.dataset.id,m=MASTER.find(x=>x.id===id);if(!m)return;
+  if(/^[0-9]$/.test(e.key)&&!S.plan.na[id]&&Number(e.key)<=Number(m.max)){e.preventDefault();window._kf=id;setNil(id,Number(e.key));return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){const all=[...document.querySelectorAll('.cmp .item')],k=all.indexOf(it),t=all[k+(e.key==='ArrowDown'?1:-1)];if(t){e.preventDefault();t.focus();t.scrollIntoView({block:'nearest'})}}});
 function tabNilai(){
-  if(nMode==='jadwal')return tabNilaiJadwal();
-  const q=nQuery.trim().toLowerCase();
-  let items=MASTER.filter(i=>i.el===curEl);
-  if(nDept&&!deptList().includes(nDept))nDept='';
-  const nAll=items.length;if(nDept)items=items.filter(i=>relDept(nDept,i.id));
+  const q=nQuery.trim().toLowerCase(),sc=nScope(),{J,K,metOf,inScope}=sc;
+  let items=MASTER.filter(i=>i.el===curEl);const nAll=items.length;items=items.filter(inScope);
   const poolEl=items.filter(i=>!S.plan.na[i.id]);
-  items=items.filter(i=>!nMet||hasMet(i,nMet)).filter(i=>{const k=kat(i),n=S.nilai[i.id],has=n&&n.v!==''&&n.v!=null;
+  const shown=items.filter(i=>hasMetA(i,metOf(i.id))).filter(i=>{const k=kat(i),n=S.nilai[i.id],has=n&&n.v!==''&&n.v!=null;
     if(nFilter==='todo'&&(has||S.plan.na[i.id]))return false;if(nFilter==='nc'&&!(k&&k!=='POSITIF'))return false;if(nFilter==='pos'&&k!=='POSITIF')return false;
     return !q||(i.id+' '+i.name).toLowerCase().includes(q)});
-  const sc=SMKP.skor(MASTER.map(i=>({id:i.id,element:i.el,max:Number(i.max),nilai:nilaiMap()[i.id]}))),e=sc.el[curEl]||{sum:0,max:0,pct:0};
-  return modeBar()+`<div class="bar"><div class="seg">${Object.keys(ELN).map(x=>{const g=elProg(x);return `<button class="chipb ${x==curEl?'on':''}" onclick="curEl='${x}';render()" title="${ELN[x]}">${x}<small>${g.f}/${g.n}</small></button>`}).join('')}</div>
-  <span class="mu" style="margin-left:auto">Elemen ${curEl}: <b>${e.sum}/${e.max}</b> · total audit <b>${sc.total.toFixed(2)}%</b></span></div>
+  const sk=SMKP.skor(MASTER.map(i=>({id:i.id,element:i.el,max:Number(i.max),nilai:nilaiMap()[i.id]}))),e=sk.el[curEl]||{sum:0,max:0,pct:0};
+  const tabs=Object.keys(ELN).map(x=>{const p=MASTER.filter(i=>i.el===x&&!S.plan.na[i.id]&&inScope(i)),f=p.filter(i=>filled(i.id)).length;return `<button class="chipb ${x==curEl?'on':''}" ${p.length?'':'style="opacity:.45"'} onclick="curEl='${x}';render()" title="${ELN[x]}">${x}<small>${f}/${p.length}</small></button>`}).join('');
+  const title=x=>'Hari '+x.r.h+' · '+(x.r.w||'')+' · '+String(x.r.k).split('\n')[0]+(x.r.a?' ('+x.r.a+')':'');
+  const kegSel=J.length?`<select style="width:340px;max-width:100%" onchange="nKeg=this.value;render()" aria-label="Filter kegiatan" title="Saring menurut kegiatan di jadwal pelaksanaan audit"><option value="">Kegiatan: semua</option>${J.map(x=>`<option value="${x.i}" ${String(x.i)===String(nKeg)?'selected':''}>${esc(title(x))} — ${x.ids.filter(filled).length}/${x.ids.length}</option>`).join('')}</select>`:'';
+  const note=[];if(nDept)note.push(`Departemen <b>${esc(nDept)}</b>: ${items.length} dari ${nAll} sub-elemen elemen ${curEl} relevan (profil ${PROF[profOf(nDept)]}).`);
+  if(K)note.push(`Kegiatan <b>${esc(title(K))}</b>: ${K.ids.filter(filled).length} dari ${K.ids.length} sub-elemen terisi. Checkpoint yang tampil mengikuti metode kegiatan ini.`);
+  return `<div class="nsticky"><div class="bar"><div class="seg">${tabs}</div>
+  <span class="mu" style="margin-left:auto">Elemen ${curEl}: <b>${e.sum}/${e.max}</b> · total audit <b>${sk.total.toFixed(2)}%</b></span><button class="btn s" onclick="jumpNext()" title="Lompat ke sub-elemen berikutnya yang belum diisi (sesuai filter)">Lompat ke belum diisi →</button></div></div>
   <div class="row" style="margin-top:8px"><h2 style="margin:0;flex:1;min-width:220px">${curEl}. ${ELN[curEl]}</h2>
    <div class="seg" style="display:flex;gap:4px">${[['all','Semua'],['todo','Belum diisi'],['nc','Ketidaksesuaian'],['pos','Sesuai']].map(([v,l])=>`<button class="chipb ${nFilter===v?'on':''}" onclick="nFilter='${v}';render()">${l}</button>`).join('')}</div>
-   ${deptSel()}<input type="search" style="width:220px" placeholder="Cari sub-elemen" value="${esc(nQuery)}" oninput="nQuery=this.value;clearTimeout(window.__nq);window.__nq=setTimeout(render,250)" aria-label="Cari sub-elemen"></div>
-  ${nDept?`<p class="mu" style="margin:4px 0">Departemen <b>${esc(nDept)}</b>: ${items.length} dari ${nAll} sub-elemen elemen ${curEl} relevan (profil ${PROF[profOf(nDept)]}). ${items.length<nAll?'Sub-elemen lain tidak diperiksa pada departemen ini dan tetap dinilai dari departemen lain atau dari audit keseluruhan.':''}</p>`:''}
-  ${metBar(poolEl)}
-  ${viewBar('nilai')}${items.length?wrapC(itemsHTML(items)):'<div class="empty">Tidak ada sub-elemen yang cocok dengan filter ini.</div>'}`}
+   ${deptSel()}${kegSel}<input type="search" style="width:200px" placeholder="Cari sub-elemen" value="${esc(nQuery)}" oninput="nQuery=this.value;clearTimeout(window.__nq);window.__nq=setTimeout(render,250)" aria-label="Cari sub-elemen"></div>
+  ${note.length?`<p class="mu" style="margin:4px 0">${note.join('<br>')}</p>`:''}
+  ${metBar(poolEl,!!K)}
+  <p class="mu" style="margin:2px 0 6px">Pintasan: klik sub-elemen lalu tekan <b>angka nilai</b> (0, 1, 2…) untuk memberi nilai, <b>↑ ↓</b> untuk pindah baris.</p>
+  ${shown.length?wrapC(itemsHTML(shown,i=>{if(K){nMetX=metOf(i.id);if(!nMetX.length)nMetX=null}const h=itemHTML(i);nMetX=null;return h})):'<div class="empty">Tidak ada sub-elemen yang cocok dengan filter ini.</div>'}`}
 
 // ---------- Temuan ----------
 function temuan(){
