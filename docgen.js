@@ -289,7 +289,7 @@ function beritaAcara(d){
    ['pak','Faktor Penyebab Dominan',`Data Tren Faktor Penyebab Kejadian Akibat Penyakit Tenaga Kerja dan/atau Penyakit Akibat Kerja di ${co} pada Periode Audit ${d.thn}`]
   ].forEach(([k,hd,tt])=>{out.push(p(tt,{b:true,before:120,keepNext:true}),...listT(hd,b.trend[k]||[],'t'))});
   out.push(p(`Data Unjuk Kerja Peralatan Pertambangan ${co} pada Periode Audit ${d.thn}`,{b:true,before:120,keepNext:true}));
-  {const w=[600,W-600-1500-1500,1500,1500];out.push(tbl([hdr(['No','Model','Jumlah','PA'],w),...(b.alat.length?b.alat:[{}]).map((x,i)=>row([i+1,x.model||'',x.n==null?'':x.n,x.pa==null||x.pa===''?'':x.pa+'%'],w,[{al:CT},{},{al:CT},{al:CT}]))],w),p('',{after:60}))}
+  {const w=[600,W-600-1400-1400-1400,1400,1400,1400],pc=v=>v==null||v===''?'':v+'%';out.push(tbl([hdr(['No','Model','Jumlah','PA','MA'],w),...(b.alat.length?b.alat:[{}]).map((x,i)=>row([i+1,x.model||'',x.n==null?'':x.n,pc(x.pa),pc(x.ma)],w,[{al:CT},{},{al:CT},{al:CT},{al:CT}]))],w),p('',{after:60}))}
   out.push(p(`Data Capaian Key Leading Indicator ${co} pada Periode Audit ${d.thn}`,{b:true,before:120,keepNext:true}));
   {const w=[600,W-600-2600,2600];out.push(tbl([hdr(['No','Key Leading Indicator','Status Pencapaian hingga Tanggal Pelaksanaan Audit'],w),...(b.kli.length?b.kli:[{}]).map((x,i)=>row([i+1,x.k||'',x.v==null||x.v===''?'':x.v+'%'],w,[{al:CT},{},{al:CT}]))],w),p('',{after:60}))}
   out.push(p(`Data Audit Internal SMKP ${co} Tahun ${d.thn}`,{b:true,before:120,keepNext:true}));

@@ -139,7 +139,7 @@ dialog::backdrop{background:rgba(8,20,26,.55)}
 <div class="app">
 <aside class="rail">
  <div class="brand"><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#fff" fill-opacity=".12"/><rect x="6" y="8" width="20" height="4" rx="1" fill="#c8a46a"/><rect x="6" y="14" width="20" height="4" rx="1" fill="#b07d52"/><rect x="6" y="20" width="20" height="4" rx="1" fill="#f2b705"/></svg><div><b>Audit SMKP</b><small>Minerba · internal</small></div></div>
- <div><label for="auditSel">Audit aktif</label><select id="auditSel" onchange="pilihAudit(this.value)"></select></div>
+ <div><label for="auditSel">Audit aktif</label><select id="auditSel" onchange="pilihAudit(this.value)"></select><div id="auditBadge" style="margin-top:6px;padding:5px 9px;border-radius:6px;font-weight:700;font-size:13px;color:#fff;word-break:break-word"></div></div>
  <ul class="steps" id="nav"></ul>
  <div class="railfoot"><span class="chip"><i class="dot" id="sdot"></i><span id="sync">lokal</span></span><span class="chip" id="who"></span>
   <button class="btn" id="btnTheme" onclick="App.theme()">Tema: Terang</button><button class="btn" onclick="flush()">Simpan sekarang</button><button class="btn" onclick="App.cfg()">Koneksi</button><button class="btn hide" id="btnOut" onclick="App.out()">Keluar</button></div>
@@ -175,15 +175,16 @@ const Store={
   key(){try{return sessionStorage.getItem('smkp_key')||''}catch(e){return''}},
   // nilai JSON besar dipecah ke beberapa sel (batas 45k karakter per sel)
   async get(k){this.forget(k);const v=await this.get0(k);return v&&v.__ch?this.join(k,v):v},
+  BAD(){return {__bad:1}},
   async mget(keys){keys.forEach(k=>this.forget(k));const o=await this.mget0(keys),big=keys.filter(k=>o[k]&&o[k].__ch);
     if(big.length){const ps=[];big.forEach(k=>{for(let j=0;j<o[k].__ch;j++)ps.push(k+'~p'+j)});const m=await this.mget0(ps);
-      big.forEach(k=>{let t='';for(let j=0;j<o[k].__ch;j++)t+=m[k+'~p'+j]||'';try{o[k]=JSON.parse(t)}catch(e){o[k]=null}})}return o},
-  async join(k,v){let t='';for(let j=0;j<v.__ch;j++)t+=(await this.get0(k+'~p'+j))||'';try{return JSON.parse(t)}catch(e){return null}},
+      big.forEach(k=>{let t='',ok=true;for(let j=0;j<o[k].__ch;j++){const c=m[k+'~p'+j];if(!c)ok=false;t+=c||''}try{o[k]=ok?JSON.parse(t):this.BAD()}catch(e){o[k]=this.BAD()}})}return o},
+  async join(k,v){let t='',ok=true;for(let j=0;j<v.__ch;j++){const c=await this.get0(k+'~p'+j);if(!c)ok=false;t+=c||''}try{return ok?JSON.parse(t):this.BAD()}catch(e){return this.BAD()}},
   _w:{},
   async set(k,v){const t=JSON.stringify(v);
     if(t.length<=30000){await this.set0(k,v);return}
     const n=Math.ceil(t.length/30000),it=[];
-    for(let j=0;j<n;j++){const kk=k+'~p'+j,p=t.slice(j*30000,(j+1)*30000);if(this._w[kk]!==p)it.push({key:kk,value:p,_p:p})}
+    for(let j=0;j<n;j++){const kk=k+'~p'+j,p=t.slice(j*30000,(j+1)*30000);it.push({key:kk,value:p,_p:p})}
     it.push({key:k,value:{__ch:n}});
     if(this.url()&&it.length>1&&!this.noMset){
       try{await this.call({a:'mset',items:it.map(x=>({key:x.key,value:x.value}))});it.forEach(x=>{if(x._p!==undefined)this._w[x.key]=x._p});return}
@@ -243,6 +244,9 @@ async function load(){
   const ks=Object.keys(DEF).filter(k=>k!=='tindaklanjut'),keys=['index','connections',...ks.map(K),K('tl_auditi'),K('tl_verif')];
   const m=await Store.mget(keys);
   ks.forEach(k=>{base[k]=H(JSON.stringify(m[K(k)]||null))});base.tindaklanjut=H(JSON.stringify([m[K('tl_auditi')]||{},m[K('tl_verif')]||{}]));
+  Object.keys(bad).forEach(x=>delete bad[x]);
+  [...ks,'tl_auditi','tl_verif'].forEach(k=>{if(m[K(k)]&&m[K(k)].__bad){bad[k]=1;m[K(k)]=null}});
+  ['index','connections'].forEach(k=>{if(m[k]&&m[k].__bad){bad[k]=1;m[k]=null}});
   ks.forEach(k=>{S[k]=Object.assign(JSON.parse(JSON.stringify(DEF[k])),m[K(k)]||{})});
   {const d=DEF.plan.params,pp=S.plan.params||{};S.plan.params=Object.assign({},d,pp,{on:Object.assign({},d.on,pp.on||{}),unit:Object.assign({},d.unit,pp.unit||{})});S.plan.mo=S.plan.mo||{};S.plan.jadwal=S.plan.jadwal||[];S.plan.oa=S.plan.oa||{};S.plan.lib=S.plan.lib||{};S.plan.obj=S.plan.obj||{};S.ba.nas=Object.assign({fr:0,sr:0,asr:0,mfr:0},S.ba.nas||{});if(!S.ba.faktor)S.ba.faktor=[0,0,0,0,0,0,0];S.ba.tpkkp=Object.assign({url:'',terakhir:'',data:null},S.ba.tpkkp||{});S.plan.pel=S.plan.pel||{};{const sv=m[K('ba')]||{};if(!sv.edaran&&window.EDARAN){const y=((S.ba.periode||'').match(/20\d\d/g)||[]).pop();S.ba.edaran=EDARAN.versi[y]?y:EDARAN.terbaru;if(!sv.batasLapor)S.ba.batasLapor=EDARAN.versi[S.ba.edaran].batasLapor}}}
   await lapLoad().catch(e=>toast('Gambar laporan gagal dimuat: '+e.message));
@@ -258,12 +262,12 @@ async function lapSave(){const L=S.lap,core=Object.assign({},L);
 async function lapLoad(){const L=S.lap,ks=[];
   for(const f of ['images','logos'])for(const g of (L[f]||[])){if(g.dataUrl||!g.id)continue;for(let j=0;j<(g.n||1);j++)ks.push(K('im_'+g.id+'_'+j))}
   const m=ks.length?await Store.mget(ks):{};
-  for(const f of ['images','logos'])L[f]=(L[f]||[]).filter(g=>{if(g.dataUrl){g._s=0;return true}let u='';for(let j=0;j<(g.n||1);j++)u+=m[K('im_'+g.id+'_'+j)]||'';if(!u)return false;g.dataUrl=u;g._s=1;return true})}
+  for(const f of ['images','logos'])L[f]=(L[f]||[]).filter(g=>{if(g.dataUrl){g._s=0;return true}let u='';for(let j=0;j<(g.n||1);j++)u+=m[K('im_'+g.id+'_'+j)]||'';if(!u){bad.lap=1;return false}g.dataUrl=u;g._s=1;return true})}
 const pend={};
 function isLocked(){const x=(S._index||[]).find(i=>i.id===Store.cur());return !!(x&&x.locked)}
 const dirty={};
 function stamp(){const d=new Date();return d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace('.',':')}
-const base={},ver={};
+const base={},ver={},bad={},force={},inC={};let UNL=false;
 function H(t){let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return t.length+':'+h}
 const DR=k=>'smkp:dr:'+Store.cur()+':'+k;
 function draftVal(k){if(k==='lap'){const {images,logos,...r}=S.lap;return r}return S[k]}
@@ -273,11 +277,31 @@ const _dr={};
 function save(k){if(Store.role==='reader')return;dirty[k]=1;ver[k]=(ver[k]||0)+1;$('#sync').textContent='menyimpan…';
   clearTimeout(_dr[k]);_dr[k]=setTimeout(()=>drWrite(k),250);
   clearTimeout(pend[k]);pend[k]=setTimeout(()=>doSave(k),600)}
+function isBad(k){return k==='tindaklanjut'?(bad.tl_auditi||bad.tl_verif):bad[k]}
+function warnBar(){const ks=Object.keys(bad);let b=document.getElementById('warnBar');if(!ks.length){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='warnBar';b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#b00020;color:#fff;padding:10px 14px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.4)';document.body.appendChild(b)}
+  b.innerHTML='<b>PERINGATAN: bagian '+ks.map(esc).join(', ')+' di cloud gagal terbaca (data rusak/tidak lengkap).</b> Penyimpanan bagian itu DIBLOKIR agar data aslinya tidak tertimpa kosong. Jangan edit bagian itu. <button class="btn s" onclick="location.reload()">Muat ulang</button> <button class="btn s" onclick="badOverride()">Abaikan &amp; mulai dari kosong (menimpa)</button>'}
+function badOverride(){if(!confirm('Yakin? Bagian yang gagal terbaca akan dianggap kosong dan penyimpanan berikutnya MENIMPA data di cloud. Pastikan Anda sudah memeriksa Version history Google Sheets.'))return;Object.keys(bad).forEach(k=>{if(k!=='index')delete bad[k]});warnBar();toast('Pemblokiran dilepas')}
+function dlBackup(k){try{const v=k==='tindaklanjut'?S.tindaklanjut:S[k];dl(new Blob([JSON.stringify({audit:Store.cur(),key:k,tgl:new Date().toISOString(),value:v})],{type:'application/json'}),'cadangan-'+Store.cur()+'-'+k+'.json')}catch(e){}}
+// cek: apakah isi cloud masih sama dengan yang dimuat tab ini? true = boleh menulis
+async function chk(k){
+  if(!Store.url())return true;
+  if(force[k]){delete force[k];return true}
+  const cur=await Store.get(K(k));
+  if(cur&&cur.__bad){bad[k]=1;warnBar();return false}
+  if(H(JSON.stringify(cur||null))===base[k])return true;
+  if(UNL||inC[k])return false;
+  inC[k]=1;
+  try{
+    if(confirm('Bagian "'+k+'" di cloud sudah diubah dari tab/perangkat lain setelah tab ini memuatnya.\n\nOK = timpa cloud dengan isi tab ini (perubahan dari tempat lain HILANG).\nBatal = pakai isi cloud (isi tab ini diunduh dulu sebagai file cadangan, lalu halaman dimuat ulang).')){base[k]=H(JSON.stringify(cur||null));return true}
+    dlBackup(k);Object.keys(dirty).forEach(x=>{clearTimeout(pend[x]);clearTimeout(_dr[x]);drDel(x);delete dirty[x]});UNL=true;location.reload();return false
+  }finally{inC[k]=0}}
 async function doSave(k){const v0=ver[k]||0;try{
+  if(isBad(k)){warnBar();delete dirty[k];$('#sync').textContent='DIBLOKIR: data cloud gagal terbaca';return}
   if(k==='tindaklanjut'){const a={},v={};for(const id in S.tindaklanjut){const {verif,...r}=S.tindaklanjut[id];a[id]=r;if(verif)v[id]=verif}
     await Store.set(K('tl_auditi'),a);if(Store.role!=='auditee')await Store.set(K('tl_verif'),v);base[k]=H(JSON.stringify([a,v]))}
-  else if(k==='lap'){if(Store.role!=='auditee'&&!isLocked())await lapSave()}
-  else{if(Store.role!=='auditee'&&!isLocked()){const t=JSON.stringify(S[k]);await Store.set(K(k),S[k]);base[k]=H(t)}}
+  else if(k==='lap'){if(Store.role!=='auditee'&&!isLocked()){if(!(await chk('lap')))return;await lapSave()}}
+  else{if(Store.role!=='auditee'&&!isLocked()){if(!(await chk(k)))return;const t=JSON.stringify(S[k]);await Store.set(K(k),S[k]);base[k]=H(t)}}
   if((ver[k]||0)===v0){delete dirty[k];clearTimeout(_dr[k]);drDel(k)}
   if(!Object.keys(dirty).length)$('#sync').textContent='tersimpan '+stamp()+(Store.url()?' (cloud)':' (lokal)')}
   catch(e){drWrite(k);$('#sync').textContent='GAGAL simpan (cadangan di perangkat ini)';toast('Gagal menyimpan: '+(e.message==='locked'?'audit sudah dikunci':e.message)+'. Perubahan diamankan di perangkat ini; coba "Simpan sekarang".')}}
@@ -286,13 +310,13 @@ function checkDrafts(){if(Store.role==='reader'||Store.role==='auditee'||isLocke
   for(const k of Object.keys(DEF)){if(k==='tindaklanjut')continue;let r;try{r=JSON.parse(localStorage.getItem(DR(k))||'null')}catch(e){r=null}
     if(!r)continue;const same=H(JSON.stringify(draftVal(k)))===H(JSON.stringify(r.v));if(same){drDel(k);continue}
     (r.base===base[k]?ok:cf).push({k,r})}
-  let ch=false;const apply=x=>{if(x.k==='lap')Object.assign(S.lap,x.r.v);else S[x.k]=x.r.v;save(x.k);ch=true};
+  let ch=false;const apply=x=>{if(cf.includes(x))force[x.k]=1;if(x.k==='lap')Object.assign(S.lap,x.r.v);else S[x.k]=x.r.v;save(x.k);ch=true};
   const nm=a=>a.map(x=>x.k).join(', '),wk=a=>new Date(a[0].r.t).toLocaleString('id-ID');
   if(ok.length){if(confirm('Ditemukan perubahan yang belum sempat tersimpan ke cloud (bagian: '+nm(ok)+', dibuat '+wk(ok)+').\n\nOK = pulihkan perubahan itu.\nBatal = buang cadangan.'))ok.forEach(apply);else ok.forEach(x=>drDel(x.k))}
   if(cf.length){if(confirm('Bagian '+nm(cf)+' di cloud sudah berubah setelah cadangan di perangkat ini dibuat (kemungkinan diubah dari perangkat lain).\n\nOK = timpa cloud dengan cadangan perangkat ini.\nBatal = pakai data cloud dan buang cadangan.'))cf.forEach(apply);else cf.forEach(x=>drDel(x.k))}
   return ch}
 function flush(){const ks=Object.keys(dirty);if(!ks.length){toast('Semua perubahan sudah tersimpan');return}ks.forEach(k=>{clearTimeout(pend[k]);doSave(k)})}
-window.addEventListener('beforeunload',e=>{if(Object.keys(dirty).length){Object.keys(dirty).forEach(k=>{clearTimeout(_dr[k]);drWrite(k)});Object.keys(dirty).forEach(k=>{clearTimeout(pend[k]);doSave(k)});e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(Object.keys(dirty).length){Object.keys(dirty).forEach(k=>{clearTimeout(_dr[k]);drWrite(k)});UNL=true;setTimeout(()=>{UNL=false},1500);if(!Store.url())Object.keys(dirty).forEach(k=>{clearTimeout(pend[k]);doSave(k)});e.preventDefault();e.returnValue=''}});
 // ---------- helpers form ----------
 function bind(path,k,type){return `data-p="${path}" data-k="${k}" ${type?`data-t="${type}"`:''}`}
 function getp(o,p){return p.split('.').reduce((a,c)=>a==null?a:a[c],o)}
@@ -415,7 +439,7 @@ function tabBA(){syncTim();
   <h3>Top Risks (dasar ranking observasi)</h3>
   ${listTable('ba','topRisk',[{h:'Kegiatan',f:'kegiatan'},{h:'Kategori',f:'kat',sel:['Kritis','Tinggi','Sedang','Rendah']},{h:'Nilai risiko (1–25)',f:'nilai',t:'n'},{h:'Area/lokasi terkait',f:'area'}],'Top risk',{kegiatan:'',kat:'Tinggi',nilai:16,area:''})}
   ${[['faktor','Faktor penyebab dominan near miss/kejadian'],['lokasi','Lokasi kejadian (tren)'],['kegiatan','Jenis kegiatan terkait kejadian'],['jabatan','Jabatan terkait kejadian'],['deviasi','Deviasi hasil inspeksi'],['pak','Faktor penyebab penyakit tenaga kerja/PAK']].map(([k,l])=>`<h3>${l}</h3>`+listTable('ba','trend.'+k,[{h:'Uraian',f:'t'}],'Baris',{t:''})).join('')}
-  <h3>Unjuk kerja peralatan</h3>${listTable('ba','alat',[{h:'Model',f:'model'},{h:'Jumlah',f:'n',t:'n'},{h:'PA (%)',f:'pa',t:'n'}],'Alat',{model:'',n:0,pa:0})}
+  <h3>Unjuk kerja peralatan</h3>${listTable('ba','alat',[{h:'Model',f:'model'},{h:'Jumlah',f:'n',t:'n'},{h:'PA (%)',f:'pa',t:'n'},{h:'MA (%)',f:'ma',t:'n'}],'Alat',{model:'',n:0,pa:0,ma:0})}
   <h3>Key leading indicator</h3>${listTable('ba','kli',[{h:'Indikator',f:'k'},{h:'Capaian (%)',f:'v',t:'n'}],'Indikator',{k:'',v:100})}
   <h3>Data audit internal tahun sebelumnya</h3><div class="g2">${F('Capaian nilai (%)','ba','auditLalu.nilai')}${F('Tindak lanjut Kritikal (%)','ba','auditLalu.kritikal')}${F('Tindak lanjut Mayor (%)','ba','auditLalu.mayor')}${F('Tindak lanjut Minor (%)','ba','auditLalu.minor')}</div>
   <label>Catatan hasil evaluasi instansi pembina</label><textarea ${bind('auditLalu.catatan','ba')}>${esc(b.auditLalu.catatan)}</textarea>
@@ -1089,11 +1113,77 @@ async function bukaKunci(){if(!confirm('Buka kunci audit ini?'))return;try{await
 async function auditBaru(){const id='a'+Date.now().toString(36);const lbl=prompt('Nama audit baru (mis. PT Priamanaya Energi – 2026):');if(!lbl)return;
   try{await flushAll();await saveIndex(ix=>ix.push({id,label:lbl}));await gantiAudit(id)}catch(e){toast('Gagal: '+e.message)}}
 async function ubahNamaAudit(){const ix=S._index.find(x=>x.id===Store.cur());const n=prompt('Nama audit (tampil di daftar audit; tidak mengubah Periode audit di Berita Acara):',ix.label);if(!n||!n.trim())return;try{await saveIndex(ix=>{ix.find(x=>x.id===Store.cur()).label=n.trim()});toast('Nama audit diubah');render()}catch(e){toast('Gagal: '+e.message)}}
+function bangunCadangan(){const data={};Object.keys(DEF).forEach(k=>{data[k]=k==='tindaklanjut'?S.tindaklanjut:S[k]});
+  const ix=(S._index||[]).find(x=>x.id===Store.cur())||{};return {smkp_backup:1,audit:Store.cur(),label:ix.label||'',tgl:new Date().toISOString(),data}}
+function ekspor(){try{const b=bangunCadangan(),nm=(b.label||b.audit).replace(/[^\w\-]+/g,'_');dl(new Blob([JSON.stringify(b)],{type:'application/json'}),'cadangan-'+nm+'-'+b.tgl.slice(0,10)+'.json');toast('Cadangan diunduh')}catch(e){toast('Gagal ekspor: '+e.message)}}
+async function impor(f){if(!f)return;
+  if(Store.role==='reader'||Store.role==='auditee'||isLocked()){toast('Impor tidak diizinkan (peran/kunci audit)');return}
+  let b;try{b=JSON.parse(await f.text())}catch(e){toast('File bukan JSON yang valid');return}
+  if(!b||!b.smkp_backup||!b.data){toast('Ini bukan file cadangan SMKP');return}
+  const ks=Object.keys(b.data).filter(k=>k in DEF);if(!ks.length){toast('File cadangan kosong');return}
+  if(!confirm('Impor cadangan "'+(b.label||b.audit)+'" (dibuat '+new Date(b.tgl).toLocaleString('id-ID')+') ke audit AKTIF "'+(((S._index||[]).find(x=>x.id===Store.cur())||{}).label||Store.cur())+'"?\n\nIsi audit aktif akan DITIMPA oleh isi file ini. Cadangan audit aktif saat ini diunduh otomatis lebih dulu.'))return;
+  ekspor();
+  ks.forEach(k=>{if(k==='tindaklanjut')S.tindaklanjut=b.data[k]||{};else if(k==='lap'){S.lap=b.data[k]||S.lap;['images','logos'].forEach(x=>(S.lap[x]||[]).forEach(g=>{g._s=0}))}else S[k]=b.data[k];
+    delete bad[k];if(k==='tindaklanjut'){delete bad.tl_auditi;delete bad.tl_verif}force[k]=1;save(k)});
+  warnBar();if(await flushAll()){toast('Cadangan diimpor');setTimeout(()=>location.reload(),600)}else toast('Impor belum tersimpan ke cloud; coba "Simpan sekarang"')}
+
+// ---------- Salin data dari audit lain ----------
+const SALIN={src:'',data:null,grp:[],sel:{}};
+const BAG_BA=[['Profil auditi (nama, izin, komoditas, alamat, periode, tanggal BA, KTT)',['auditi','izin','komoditas','alamat','periode','tglBA','ktt']],
+ ['Kinerja keselamatan, faktor, dan data nasional',['kinerja','faktor','nas','tpkkp']],['Tim audit dan SK',['tim1','tim2','skTim','skTgl']],['Kontak awal dengan auditi',['kontak']],
+ ['Kelayakan dan kecukupan',['tglKelayakan','kelayakan','kecukupan']],['Tenaga kerja (roster, jumlah pekerja, sertifikasi, kelas)',['roster','pekerja','sertifikasi','kelas']],
+ ['Risiko dan tren',['topRisk','trend','alat','kli']],['Audit sebelumnya',['auditLalu']],['Masukan pemangku kepentingan',['masukan']],['Batas lapor dan versi edaran',['batasLapor','edaran']]];
+const BAG_PL=[['Tanggal mulai, provinsi, batas',['tgl','provinsi','batas']],['Parameter sampling',['params']],['Data area observasi',['areas']],['Tabel tenaga kerja (manpower)',['manpower']],
+ ['Sub-elemen tidak berlaku dan metode',['na','mo']],['Relevansi departemen',['deptX','deptProf']],['Penyesuaian sampel lain (oa, lib, obj, pel)',['oa','lib','obj','pel']],['Jadwal pelaksanaan (bergantung pada area dan tenaga kerja)',['jadwal','jsig','jtunda']]];
+const cpj=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+const empV=v=>v==null||v===''||v===0||(Array.isArray(v)&&!v.length)||(typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length);
+const jeq=(a,b)=>JSON.stringify(a===undefined?null:a)===JSON.stringify(b===undefined?null:b);
+function salinGroups(src){const g=[],T=S;
+  const fieldGrp=(id,label,k,fields,skip)=>{const sv=src[k]||{},tv=T[k]||{};
+    const df=fields.filter(f=>sv[f]!==undefined&&!jeq(sv[f],tv[f])),wr=df.filter(f=>empV(sv[f])&&!empV(tv[f]));
+    g.push({id,label,k,n:df.length,warn:wr.length,apply(){fields.forEach(f=>{if(sv[f]===undefined)return;let v=cpj(sv[f]);
+      if(k==='plan'&&f==='params'){const d=DEF.plan.params;v=Object.assign({},d,v,{on:Object.assign({},d.on,v.on||{}),unit:Object.assign({},d.unit,v.unit||{})})}
+      if(k==='ba'&&f==='nas')v=Object.assign({fr:0,sr:0,asr:0,mfr:0},v);
+      T[k][f]=v})}})};
+  const grp=(pre,k,list)=>{list.forEach((x,i)=>fieldGrp(pre+i,pre==='b'?'Berita Acara – '+x[0]:'Rencana Audit – '+x[0],k,x[1]));
+    const used=new Set(list.flatMap(x=>x[1])),rest=[...new Set([...Object.keys(src[k]||{}),...Object.keys(T[k]||{})])].filter(f=>!used.has(f)&&!/^_/.test(f));
+    if(rest.length)fieldGrp(pre+'x',(pre==='b'?'Berita Acara':'Rencana Audit')+' – Isian lain',k,rest)};
+  grp('b','ba',BAG_BA);grp('p','plan',BAG_PL);
+  // penilaian per elemen
+  const sn=src.nilai||{},tn=T.nilai||{},el=id=>String(id).split('.')[0],ids=[...new Set([...Object.keys(sn),...Object.keys(tn)])];
+  Object.keys(ELN).forEach(e=>{const li=ids.filter(i=>el(i)===e),df=li.filter(i=>!jeq(sn[i],tn[i])),wr=df.filter(i=>empV(sn[i])&&!empV(tn[i]));
+    g.push({id:'n'+e,label:'Penilaian – Elemen '+e+'. '+ELN[e],k:'nilai',n:df.length,warn:wr.length,apply(){li.forEach(i=>{delete T.nilai[i]});li.forEach(i=>{if(sn[i]!==undefined)T.nilai[i]=cpj(sn[i])})}})});
+  const lf=Object.keys(src.lap||{}).filter(f=>f!=='images'&&f!=='logos'&&f!=='id');
+  if(lf.length)fieldGrp('l','Laporan Audit – Isian laporan (tanpa gambar dan logo)','lap',lf);
+  if(src.ofi)fieldGrp('o','Peluang peningkatan (OFI)','ofi',Object.keys(src.ofi));
+  return g}
+async function salinMuat(){const id=$('#salinSrc').value;if(!id){toast('Pilih audit sumber');return}
+  try{const ks=['ba','plan','nilai','lap','ofi'],m=await busy('Membaca audit sumber…',()=>Store.mget(ks.map(k=>id+'/'+k)));
+    const d={};for(const k of ks){const v=m[id+'/'+k];if(v&&v.__bad){toast('Data audit sumber ('+k+') gagal terbaca; salin dibatalkan');return}d[k]=v||{}}
+    SALIN.src=id;SALIN.data=d;SALIN.grp=salinGroups(d);SALIN.sel={};render()}catch(e){toast('Gagal membaca audit sumber: '+e.message)}}
+function salinCard(ix){const o=ix.filter(x=>x.id!==Store.cur());if(!o.length)return '';
+  const lab=id=>esc(((ix.find(x=>x.id===id))||{}).label||id);
+  let t='';if(SALIN.data&&SALIN.src&&o.find(x=>x.id===SALIN.src)){
+    t=`<p class="muted">Sumber: <b>${lab(SALIN.src)}</b> → tujuan: <b>${lab(Store.cur())}</b> (audit aktif). Isian terpilih di tujuan akan ditimpa. Cadangan audit tujuan diunduh otomatis sebelum menyalin.</p>
+    <table><tr><th></th><th>Bagian</th><th>Perbedaan</th></tr>${SALIN.grp.map(g=>`<tr><td><input type="checkbox" style="width:auto" ${g.n?'':'disabled'} ${SALIN.sel[g.id]?'checked':''} onchange="SALIN.sel['${g.id}']=this.checked"></td><td>${esc(g.label)}</td><td>${g.n?g.n+' isian berbeda':'<span class="muted">sama</span>'}${g.warn?` <b class="err">⚠ ${g.warn} isian terisi di tujuan akan dikosongkan (sumber kosong)</b>`:''}</td></tr>`).join('')}</table>
+    <div class="row"><button class="btn s" onclick="SALIN.grp.forEach(g=>SALIN.sel[g.id]=g.n>0&&!g.warn);render()">Pilih semua yang berbeda (tanpa peringatan)</button><button class="btn" onclick="salinTerapkan()">Salin yang dipilih ke audit aktif</button></div>`}
+  return `<div class="card"><h2>Salin data dari audit lain</h2><p class="muted">Untuk membawa isian Berita Acara, Rencana Audit, atau Penilaian dari audit lain (mis. DP ke PE) tanpa salin-tempel manual. Audit sumber tidak diubah.</p>
+  <div class="row"><div style="min-width:240px"><label>Audit sumber</label><select id="salinSrc">${o.map(x=>`<option value="${x.id}" ${x.id===SALIN.src?'selected':''}>${esc(x.label)}</option>`).join('')}</select></div><button class="btn s" onclick="salinMuat()">Bandingkan dengan audit aktif</button></div>${t}</div>`}
+async function salinTerapkan(){
+  if(Store.role==='reader'||Store.role==='auditee'||isLocked()){toast('Tidak diizinkan (peran/kunci audit)');return}
+  const pick=SALIN.grp.filter(g=>SALIN.sel[g.id]&&g.n);if(!pick.length){toast('Belum ada bagian yang dipilih');return}
+  const ix=S._index||[],nm=id=>((ix.find(x=>x.id===id))||{}).label||id,wr=pick.reduce((a,g)=>a+g.warn,0);
+  if(!confirm('Salin '+pick.length+' bagian dari "'+nm(SALIN.src)+'" ke audit aktif "'+nm(Store.cur())+'"?\n\n'+pick.map(g=>'• '+g.label+' ('+g.n+' isian)').join('\n')+(wr?'\n\n⚠ '+wr+' isian yang terisi di tujuan akan DIKOSONGKAN karena kosong di sumber.':'')+'\n\nCadangan audit tujuan diunduh otomatis lebih dulu.'))return;
+  ekspor();const ks=new Set();
+  pick.forEach(g=>{g.apply();ks.add(g.k)});ks.forEach(k=>save(k));
+  const ok=await flushAll();SALIN.data=null;SALIN.grp=[];SALIN.sel={};
+  toast(ok?'Disalin: '+pick.length+' bagian':'Disalin di layar, belum tersimpan ke cloud; coba "Simpan sekarang"');
+  if(ok)setTimeout(()=>location.reload(),700);else render()}
 async function flushAll(){for(const k of Object.keys(dirty)){clearTimeout(pend[k]);await doSave(k)}return !Object.keys(dirty).length}
 async function gantiAudit(id){if(Object.keys(dirty).length&&!(await flushAll())&&!confirm('Masih ada perubahan yang belum tersimpan ke cloud pada audit ini. Perubahan itu disimpan sebagai cadangan di perangkat ini dan bisa dipulihkan saat audit ini dibuka lagi. Tetap pindah audit?'))return false;
   try{sessionStorage.setItem('smkp_cur_tab',id);localStorage.setItem('smkp_cur',id)}catch(e){}location.reload();return true}
 function pilihAudit(id){if(id===Store.cur())return;gantiAudit(id).then(ok=>{if(ok===false)$('#auditSel').value=Store.cur()})}
-async function saveIndex(fn){const fresh=(await Store.get('index'))||[],mine=(S._index||[]).find(x=>x.id===Store.cur());S._index=Array.isArray(fresh)?fresh:[];
+async function saveIndex(fn){const fresh0=await Store.get('index');if(fresh0&&fresh0.__bad)throw new Error('daftar audit di cloud gagal terbaca; penyimpanan dibatalkan agar tidak menimpa. Muat ulang halaman.');const fresh=fresh0||[],mine=(S._index||[]).find(x=>x.id===Store.cur());S._index=Array.isArray(fresh)?fresh:[];
   if(!S._index.find(x=>x.id===Store.cur()))S._index.push(mine||{id:Store.cur(),label:'Audit '+Store.cur()});fn(S._index);await Store.set('index',S._index)}
 let cmpA='',cmpB='live';
 async function getSnap(id){return id==='live'?snapshot():await Store.get('snap/'+id)}
@@ -1114,7 +1204,9 @@ async function tabCmp(){
    <table><tr><th>ID</th><th>Sub-elemen</th><th>Maks</th><th>${esc(A.label)}</th><th>${esc(B.label)}</th><th>Δ</th><th>Status</th></tr>${rows.filter(x=>!(window.__only)||x.s!=='Tetap').map(x=>`<tr><td>${x.i.id}</td><td>${esc(x.i.name)}</td><td>${x.i.max}</td><td>${x.a==null?'-':x.a}</td><td>${x.b==null?'-':x.b}</td><td class="${col(x.d)}">${x.d==null?'':(x.d>0?'+':'')+x.d}</td><td>${x.s}</td></tr>`).join('')}</table>`;
    window.__cmpRows=rows.map(x=>[x.i.id,x.i.name,x.i.max,x.a,x.b,x.d,x.s]);window.__cmpHead=[A.label,B.label]}}
   return `<div class="card"><h2>Audit &amp; arsip</h2><div class="row"><div style="min-width:240px"><label>Audit aktif</label><select onchange="pilihAudit(this.value)">${ix.map(x=>`<option value="${x.id}" ${x.id===Store.cur()?'selected':''}>${esc(x.label)}</option>`).join('')}</select></div>
-  ${Store.role==='admin'?(isLocked()?'<button class="btn s" onclick="bukaKunci()">Buka kunci audit</button>':'<button class="btn" onclick="kunciAudit()">Kunci audit (final &amp; arsipkan)</button>')+'<button class="btn s" onclick="arsipkan()">Arsipkan snapshot audit ini</button><button class="btn s" onclick="ubahNamaAudit()">Ubah nama audit</button><button class="btn s" onclick="auditBaru()">+ Audit baru</button>':''}</div></div>
+  ${Store.role==='admin'?(isLocked()?'<button class="btn s" onclick="bukaKunci()">Buka kunci audit</button>':'<button class="btn" onclick="kunciAudit()">Kunci audit (final &amp; arsipkan)</button>')+'<button class="btn s" onclick="arsipkan()">Arsipkan snapshot audit ini</button><button class="btn s" onclick="ubahNamaAudit()">Ubah nama audit</button><button class="btn s" onclick="auditBaru()">+ Audit baru</button>':''}
+  <button class="btn s" onclick="ekspor()">Ekspor cadangan (JSON)</button>${Store.role==='admin'||Store.role==='auditor'?'<label class="btn s" style="cursor:pointer">Impor cadangan<input type="file" accept=".json,application/json" style="display:none" onchange="impor(this.files[0]);this.value=\'\'"></label>':''}</div></div>
+  ${Store.role==='admin'||Store.role==='auditor'?salinCard(ix):''}
   <div class="card"><h2>Perbandingan per sub-elemen</h2><div class="row"><div><label>Pembanding (periode sebelumnya)</label><select onchange="cmpA=this.value;render()">${opts(cmpA)}</select></div><div><label>Periode ini</label><select onchange="cmpB=this.value;render()">${opts(cmpB)}</select></div></div>${body}</div>`}
 function cmpCsv(){const h=['ID','Sub-elemen','Maks',window.__cmpHead[0],window.__cmpHead[1],'Selisih','Status'];const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   dl(new Blob(['﻿'+[h].concat(window.__cmpRows).map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}),'Perbandingan Audit.csv')}
@@ -1145,7 +1237,8 @@ async function render(){const y=window.scrollY;const a=document.activeElement,id
   const tabs=tabsFor();if(!tabs.find(t=>t[0]===cur))cur=tabs[0][0];const tb=tabs.find(t=>t[0]==cur),si=stepInfo();
   $('#nav').innerHTML=tabs.map(t=>{const n=NUMBERED.indexOf(t[0]),inf=si[t[0]];
     return (t[0]==='cmp'?'<hr>':'')+`<li><button class="${t[0]==cur?'on':''}" onclick="go('${t[0]}')" ${t[0]==cur?'aria-current="page"':''}><span class="n ${inf&&inf.done?'done':''}">${n>=0?(inf&&inf.done?'✓':n+1):'•'}</span><span class="t">${t[1]}</span><span class="p">${inf?inf.p:''}</span></button></li>`}).join('');
-  $('#ttl').textContent=tb[3];$('#sub').textContent=tb[4];document.title=tb[3]+' · Audit SMKP';
+  $('#ttl').textContent=tb[3];$('#sub').textContent=tb[4];document.title=tb[3]+' · '+(((S._index||[]).find(x=>x.id===Store.cur())||{}).label||'Audit SMKP');
+  {const cu=(S._index||[]).find(x=>x.id===Store.cur()),lb=(cu&&cu.label)||Store.cur();let h=0;for(const c of Store.cur())h=(h*31+c.charCodeAt(0))%360;const bd=$('#auditBadge');if(bd){bd.textContent='● '+lb;bd.style.background='hsl('+h+' 60% 32%)'}}
   const ix=S._index||[];$('#auditSel').innerHTML=ix.map(x=>`<option value="${x.id}" ${x.id===Store.cur()?'selected':''}>${esc(x.label)}${x.locked?' (final)':''}</option>`).join('');
   $('#who').textContent={admin:'Auditor',reader:'Pembaca',auditee:'Auditi'}[Store.role]||'';$('#btnOut').classList.toggle('hide',!Store.url());
   let html;try{html=await tb[2]()}catch(e){html='<div class="card err">'+esc(e.message)+'</div>'}
@@ -1184,5 +1277,5 @@ new MutationObserver(()=>{const t=$('#sync').textContent,d=$('#sdot');d.classNam
 let idle;function bump(){clearTimeout(idle);if(Store.url())idle=setTimeout(()=>{try{sessionStorage.removeItem('smkp_key')}catch(e){}alert('Sesi berakhir karena 30 menit tidak aktif. Masuk lagi dengan kunci akses.');location.reload()},30*60*1000)}['click','keydown','input'].forEach(e=>document.addEventListener(e,bump));bump();
 if(Store.url()&&!Store.key()){$('#main').innerHTML='<div class="empty">Masukkan kunci akses untuk membuka data audit.</div>';App.cfg()}
 else{$('#main').innerHTML=SKEL;$('#sync').textContent=Store.url()?'memuat dari cloud…':'memuat…';}
-if(Store.url()&&!Store.key()){}else load().then(()=>{$('#sync').textContent=Store.url()?'cloud':'mode lokal';checkDrafts();render()}).catch(e=>{$('#main').innerHTML='<div class="card"><h2 class="err">Gagal memuat data</h2><p>'+esc(/auth|forbidden/.test(e.message)?'Kunci akses tidak dikenali.':e.message)+'</p><button class="btn" onclick="App.cfg()">Periksa koneksi</button></div>';if(/auth/.test(e.message))App.cfg('Kunci akses tidak dikenali. Periksa kembali.')});
+if(Store.url()&&!Store.key()){}else load().then(()=>{$('#sync').textContent=Store.url()?'cloud':'mode lokal';warnBar();checkDrafts();render()}).catch(e=>{$('#main').innerHTML='<div class="card"><h2 class="err">Gagal memuat data</h2><p>'+esc(/auth|forbidden/.test(e.message)?'Kunci akses tidak dikenali.':e.message)+'</p><button class="btn" onclick="App.cfg()">Periksa koneksi</button></div>';if(/auth/.test(e.message))App.cfg('Kunci akses tidak dikenali. Periksa kembali.')});
 </script></body></html>
