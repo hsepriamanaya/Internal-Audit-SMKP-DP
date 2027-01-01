@@ -931,7 +931,23 @@ function refEl(x){const it=x.it;return (parOf(it.id)?'Sub-sub Elemen ':'Sub Elem
 const STL={'Sebagian':'sebagian sesuai','Tidak sesuai':'tidak sesuai'};
 function ncCps(x){const n=x.n,it=x.it;return it.cp.map((c,i)=>({c,i,r:(n.cp||{})[i]||{}})).filter(o=>STL[o.r.st])}
 function metLbl(it,i,c){let ms=(c.m||[]).filter(m=>mActive(it,i,c,m));if(!ms.length)ms=c.m||[];const nm=ms.map(m=>MN[m]||m);return nm.length>1?nm.slice(0,-1).join(', ')+' dan '+nm[nm.length-1]:(nm[0]||'')}
-function cpList(x){return ncCps(x).map(o=>cl(o.c.t).replace(/[;.\s]+$/,'')+' ('+STL[o.r.st]+')').join('; ')}
+// ubah teks checkpoint (kalimat positif) menjadi kalimat problem: Tidak sesuai -> "belum ...", Sebagian -> "baru sebagian ..."
+function negCp(t,st){
+  t=String(t||'').replace(/^\s*(\(?[a-z0-9]{1,2}\)|[a-z]\.)\s*/i,'').replace(/^\s*(dan|atau|bahwa)\s+/i,'').replace(/[\s;,.]*(,?\s*(dan\/atau|dan|atau))?[\s;,.]*$/i,'').replace(/\s+/g,' ').trim();
+  const tm=/\b(telah|sudah)\b/i.exec(t);
+  if(st==='Tidak sesuai'){if(tm)return t.replace(/\b(telah|sudah)\b/gi,'belum');return 'tidak terbukti bahwa '+t}
+  // Sebagian
+  const qre=/\b(seluruh|semua|setiap)\b/i,qm=qre.exec(t);
+  if(!tm){if(qm&&qm.index===0)return t.replace(qre,'belum seluruh');return 'baru sebagian terpenuhi: '+t}
+  let u;
+  const after=t.slice(tm.index+tm[0].length),qa=qre.exec(after),near=qa&&!/[,;]/.test(after.slice(0,qa.index))&&after.slice(0,qa.index).trim().split(/\s+/).length<=4;
+  if(qm&&qm.index<tm.index){u=t.replace(qre,'hanya sebagian');}                       // "seluruh X telah Y" -> "hanya sebagian X telah Y"
+  else if(near){u=t.replace(/\b(telah|sudah)\b/i,'baru');u=u.replace(qre,'sebagian')} // "telah melibatkan seluruh X" -> "baru melibatkan sebagian X"
+  else u=t.replace(/\b(telah|sudah)\b/i,'baru sebagian');
+  let first=true;u=u.replace(/\s*\b(telah|sudah)\b/gi,m=>{if(qm&&qm.index<tm.index&&first){first=false;return m}first=false;return ''});
+  u=u.replace(/\s+(sepenuhnya|seluruhnya)\b/gi,'');
+  return u.replace(/\s+/g,' ').trim()}
+function cpList(x){return ncCps(x).map(o=>negCp(cl(o.c.t),o.r.st)).join('; ')}
 function cpEvid(it,i,c,r){const o=[];MORD.forEach(m=>{const t=r.b&&r.b[m]&&String(r.b[m]).trim();if(t&&(c.m||[]).includes(m))o.push({m,t:t.replace(/[;.\s]+$/,'')})});return o}
 function basisTxt(x){const it=x.it,n=x.n,g={},gen=new Map();
   it.cp.forEach((c,i)=>{const r=(n.cp||{})[i];if(!r||r.st==='Sesuai')return;
@@ -942,7 +958,7 @@ function basisTxt(x){const it=x.it,n=x.n,g={},gen=new Map();
 function uraian(x){const n=x.n,cps=ncCps(x),cl2=cpList(x),bs=basisTxt(x);
   const lok=n.lokasi?' di '+n.lokasi:(Object.keys(n.locAr||{}).some(a=>n.locAr[a]===2)?' di '+Object.keys(n.locAr).filter(a=>n.locAr[a]===2).join(', '):'');
   const prob=n.masalah?n.masalah.replace(/[;.\s]+$/,''):(cps.length?'ketidaksesuaian':'[uraikan masalah]');
-  const det=cps.length?(n.masalah?'. Rincian checkpoint: ':', yaitu ')+cl2:'';
+  const det=cps.length?(n.masalah?'. Secara rinci: ':', yaitu ')+cl2:'';
   return `Ditemukan bukti ${prob}${lok}${det}. Temuan ini berdasarkan ${bs||'[metode dan sampel bukti]'}.${loc30(n)?' Ketidaksesuaian ditemukan pada '+n.locNC+' dari '+n.locTot+' lokasi yang diperiksa ('+Math.round(Number(n.locNC)/Number(n.locTot)*100)+'%), melebihi 30%.':''} Hal ini tidak sesuai dengan penerapan SMKP ${refEl(x)}.`}
 function docData(){const L=temuan(),b=S.ba;
   const ketua=(b.tim2.find(x=>/Ketua/.test(x.jabatan))||b.tim2[0]||{}).nama||'',aud=(b.tim2.find(x=>!/Ketua/.test(x.jabatan))||{}).nama||ketua;
