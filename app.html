@@ -234,7 +234,7 @@ const DEF={
  tindaklanjut:{},
  ofi:{items:[]},
  lap:{abbr:'',kodeWiup:'',jangkaIzin:'',studiKelayakan:'',margin:'std',logos:[],kantorPusat:'',alamat:'',izin:'',nomorIzin:'',komoditas:'',direktur:'',ktt:'',luas:'',pekerja:'',profilNarasi:'',latar1:'',latar2:'',periodeLaporan:'',kota:'',tglLaporan:'',tglRespon:'',respon1:'',respon2:'',respon3:'',operasional:[],produksi:[],peralatan:[],sarana:[],jamKerja:[],jamKerjaPer:'',karyawanPT:[],narasi:{I:'',II:'',III:'',IV:'',V:'',VI:'',VII:''},lampiranExtra:[],images:[]},
- plan:{batas:'',obj:{},areas:[],manpower:[],params:{e:0.05,wwcFrac:10,obsCover:30,obsMin:3,obsGrup:1,pack:1,periodeTR:'12 bulan terakhir',mode:'standar',fill:1,on:{KS:0,FGD:0,UKUR:0},auditors:2,jam:6,unit:{TD:15,TR:20,WWC:6,OBS:8,KS:180,FGD:90,UKUR:20}},tgl:'',provinsi:'',jadwal:[],na:{},mo:{},oa:{},lib:{}}
+ plan:{batas:'',tenggat:{MAYOR:30,MINOR:90},obj:{},areas:[],manpower:[],params:{e:0.05,wwcFrac:10,obsCover:30,obsMin:3,obsGrup:1,pack:1,periodeTR:'12 bulan terakhir',mode:'standar',fill:1,on:{KS:0,FGD:0,UKUR:0},auditors:2,jam:6,unit:{TD:15,TR:20,WWC:6,OBS:8,KS:180,FGD:90,UKUR:20}},tgl:'',provinsi:'',jadwal:[],na:{},mo:{},oa:{},lib:{}}
 };
 let S={};
 
@@ -258,7 +258,7 @@ async function load(){
   [...ks,'tl_auditi','tl_verif'].forEach(k=>{if(m[K(k)]&&m[K(k)].__bad){bad[k]=1;m[K(k)]=null}});
   ['index','connections'].forEach(k=>{if(m[k]&&m[k].__bad){bad[k]=1;m[k]=null}});
   ks.forEach(k=>{S[k]=Object.assign(JSON.parse(JSON.stringify(DEF[k])),m[K(k)]||{})});
-  {const d=DEF.plan.params,pp=S.plan.params||{};S.plan.params=Object.assign({},d,pp,{on:Object.assign({},d.on,pp.on||{}),unit:Object.assign({},d.unit,pp.unit||{})});S.plan.mo=S.plan.mo||{};S.plan.jadwal=S.plan.jadwal||[];S.plan.oa=S.plan.oa||{};S.plan.lib=S.plan.lib||{};S.plan.obj=S.plan.obj||{};S.ba.nas=Object.assign({fr:0,sr:0,asr:0,mfr:0},S.ba.nas||{});if(!S.ba.faktor)S.ba.faktor=[0,0,0,0,0,0,0];S.ba.tpkkp=Object.assign({url:'',terakhir:'',data:null},S.ba.tpkkp||{});S.plan.pel=S.plan.pel||{};{const sv=m[K('ba')]||{};if(!sv.edaran&&window.EDARAN){const y=((S.ba.periode||'').match(/20\d\d/g)||[]).pop();S.ba.edaran=EDARAN.versi[y]?y:EDARAN.terbaru;if(!sv.batasLapor)S.ba.batasLapor=EDARAN.versi[S.ba.edaran].batasLapor}}}
+  {const d=DEF.plan.params,pp=S.plan.params||{};S.plan.params=Object.assign({},d,pp,{on:Object.assign({},d.on,pp.on||{}),unit:Object.assign({},d.unit,pp.unit||{})});S.plan.tenggat=Object.assign({MAYOR:30,MINOR:90},S.plan.tenggat||{});S.plan.mo=S.plan.mo||{};S.plan.jadwal=S.plan.jadwal||[];S.plan.oa=S.plan.oa||{};S.plan.lib=S.plan.lib||{};S.plan.obj=S.plan.obj||{};S.ba.nas=Object.assign({fr:0,sr:0,asr:0,mfr:0},S.ba.nas||{});if(!S.ba.faktor)S.ba.faktor=[0,0,0,0,0,0,0];S.ba.tpkkp=Object.assign({url:'',terakhir:'',data:null},S.ba.tpkkp||{});S.plan.pel=S.plan.pel||{};{const sv=m[K('ba')]||{};if(!sv.edaran&&window.EDARAN){const y=((S.ba.periode||'').match(/20\d\d/g)||[]).pop();S.ba.edaran=EDARAN.versi[y]?y:EDARAN.terbaru;if(!sv.batasLapor)S.ba.batasLapor=EDARAN.versi[S.ba.edaran].batasLapor}}}
   await lapLoad().catch(e=>toast('Gambar laporan gagal dimuat: '+e.message));
   const a=m[K('tl_auditi')]||{},v=m[K('tl_verif')]||{};S.tindaklanjut=a;for(const id in v)(S.tindaklanjut[id]=S.tindaklanjut[id]||{}).verif=v[id];
   S._reg=m['connections']||[];S._index=m['index']||[];if(!S._index.find(x=>x.id===Store.cur())){S._index.push({id:Store.cur(),label:'Audit '+Store.cur()});if(Store.role==='admin')await saveIndex(()=>{}).catch(()=>{})}}
@@ -964,7 +964,7 @@ function docData(){const L=temuan(),b=S.ba;
   return {company:b.auditi,tglAudit:b.periode,ncs:L.map(x=>{const t=S.tindaklanjut[x.it.id]||{},n=x.n;
    return {no:x.no,kat:x.k,masalah:n.masalah||cpList(x),lokasi:n.lokasi,
     bukti:x.it.cp.flatMap((c,i)=>{const r=(n.cp||{})[i];if(!r||r.st==='Sesuai')return [];return cpEvid(x.it,i,c,r).map(e=>MN[e.m]+' '+MVERB[e.m]+' '+e.t).concat(r.bukti&&r.bukti.trim()?[r.bukti]:[])}),
-    ref:['Elemen '+x.it.el+' '+ELN[x.it.el],'Sub Elemen '+x.it.id+' '+x.it.name],uraian:x.txt,batas:S.plan.batas,auditor:aud,auditi:b.ktt,
+    ref:['Elemen '+x.it.el+' '+ELN[x.it.el],'Sub Elemen '+x.it.id+' '+x.it.name],uraian:x.txt,batas:batasNC(x.k),auditor:aud,auditi:b.ktt,
     pj:t.pj,akar:t.akar,korektif:t.korektif,preventif:t.preventif,buktiTL:t.bukti,tglPerbaikan:t.tgl,verifikasi:t.verif}})}}
 let _docP;function ensureDoc(){if(window.DocGen)return Promise.resolve();if(_docP)return _docP;
   const ld=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('Gagal memuat '+src+'. Periksa koneksi internet.'));document.head.appendChild(e)});
@@ -986,12 +986,28 @@ async function exportBA(){try{await ensureDoc();const d=baData();dl(await DocGen
 async function exportDoc(kind){try{await ensureDoc();const d=docData();if(!d.ncs.length){toast('Belum ada ketidaksesuaian');return}
   const doc=kind==='L5'?DocGen.lampiran5(d):DocGen.lampiran6(d);dl(await DocGen.toBlob(doc),(kind==='L5'?'Lampiran 5 - Rekapitulasi Ketidaksesuaian':'Lampiran 6 - Formulir Ketidaksesuaian dan Tindak Lanjut')+'.docx')}catch(e){toast('Gagal membuat dokumen: '+e.message)}}
 function setTL(id,f,v){(S.tindaklanjut[id]=S.tindaklanjut[id]||{})[f]=v;save('tindaklanjut')}
-function tabTemuan(){const L=temuan();
-  return `<div class="card"><h2>Ketidaksesuaian (${L.length})</h2><p class="mu">Kategori otomatis: nilai &lt; ½ maks = Mayor, selainnya Minor; eskalasi Kritikal/Mayor manual, atau minor di &gt;30% lokasi = Mayor (tab Penilaian). Uraian disusun dari masalah, lokasi, dan bukti.</p>
-  <div class="row"><div style="width:220px"><label>Batas waktu perbaikan</label><input type="date" ${bind('batas','plan')} value="${esc(S.plan.batas)}"></div>
-  <button class="btn" onclick="exportDoc('L5')">Unduh Lampiran 5 (Rekapitulasi)</button><button class="btn" onclick="exportDoc('L6')">Unduh Lampiran 6 (Formulir NC)</button></div>
-  <table><tr><th>No NC</th><th>Sub-elemen</th><th>Kategori</th><th>Uraian</th></tr>${L.map(x=>`<tr><td style="white-space:nowrap"><b>${x.no}</b></td><td>${x.it.id} ${esc(x.it.name)}<br><span class="mu">nilai ${x.n.v}/${x.it.max}</span></td><td><span class="tag ${x.k}">${x.k}</span>${x.k==='MAYOR'&&loc30(x.n)?'<br><span class="mu">minor di '+x.n.locNC+'/'+x.n.locTot+' lokasi (&gt;30%)</span>':''}</td><td>${esc(x.txt)}
-   <details><summary class="mu">Tindak lanjut (auditi)</summary>${[['pj','Penanggung jawab'],['akar','Akar permasalahan'],['korektif','Tindakan korektif'],['preventif','Tindakan preventif'],['bukti','Bukti perbaikan'],['verif','Verifikasi tim auditor']].map(([f,l])=>`<label>${l}</label><textarea ${f==='verif'?'':'data-aud="1"'} oninput="setTL('${x.it.id}','${f}',this.value)">${esc((S.tindaklanjut[x.it.id]||{})[f])}</textarea>`).join('')}<label>Tanggal perbaikan</label><input type="date" data-aud="1" value="${esc((S.tindaklanjut[x.it.id]||{}).tgl)}" oninput="setTL('${x.it.id}','tgl',this.value)"></details></td></tr>`).join('')||'<tr><td colspan="4" class="mu">Belum ada ketidaksesuaian. Temuan muncul otomatis begitu ada nilai di bawah maksimum.</td></tr>'}</table></div>`}
+const TF={kat:'',el:'',q:''};
+function nFilterTemuan(f,v){TF[f]=(f!=='q'&&TF[f]===v)?'':v;render()}
+function addDays(iso,n){const d=new Date(iso+'T00:00:00Z');if(isNaN(d))return '';d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+// batas waktu perbaikan otomatis: Kritikal = segera saat ditemukan; Mayor/Minor = N hari sejak batas penyampaian laporan
+function batasNC(k){if(k==='KRITIKAL')return 'Segera saat ditemukan';const b=S.ba.batasLapor,n=Number((S.plan.tenggat||{})[k]);return b&&n>=0?addDays(b,n):''}
+function batasTxt(k){const v=batasNC(k);return /^\d{4}-/.test(v)?tglID(v):(v||'–')}
+function setTg(k,v){S.plan.tenggat[k]=Math.max(0,Number(v)||0);save('plan')}
+function tabTemuan(){const L=temuan(),T=S.plan.tenggat||{MAYOR:30,MINOR:90};
+  const q=(TF.q||'').trim().toLowerCase(),cnt=f=>L.filter(f).length;
+  const F=L.filter(x=>(!TF.kat||x.k===TF.kat)&&(!TF.el||x.it.el===TF.el)&&(!q||(x.no+' '+x.it.id+' '+x.it.name+' '+x.txt+' '+(x.n.lokasi||'')).toLowerCase().includes(q)));
+  const chip=(f,v,l,n,on)=>`<button type="button" class="pill ${on?'on':''}" style="cursor:pointer;${on?'background:var(--pri,#0a6c7f);color:#fff':''}" onclick="nFilterTemuan('${f}','${v}')" aria-pressed="${on}">${l} <small>${n}</small></button>`;
+  const kats=[['KRITIKAL','Kritikal'],['MAYOR','Mayor'],['MINOR','Minor']];
+  return `<div class="card"><h2>Ketidaksesuaian (${F.length===L.length?L.length:F.length+' dari '+L.length})</h2><p class="mu">Kategori otomatis: nilai &lt; ½ maks = Mayor, selainnya Minor; eskalasi Kritikal/Mayor manual, atau minor di &gt;30% lokasi = Mayor (tab Penilaian). Uraian disusun dari masalah, lokasi, dan bukti.</p>
+  <div class="row" style="align-items:center;gap:6px">${chip('kat','','Semua',L.length,!TF.kat)}${kats.map(([k,l])=>chip('kat',k,l,cnt(x=>x.k===k),TF.kat===k)).join('')}<span class="mu">Elemen:</span>${Object.keys(ELN).map(e=>chip('el',e,e,cnt(x=>x.it.el===e),TF.el===e)).join('')}
+   <input type="search" style="width:200px" id="tfq" placeholder="Cari no NC, sub-elemen, uraian" value="${esc(TF.q)}" oninput="TF.q=this.value;clearTimeout(window.__tq);window.__tq=setTimeout(async()=>{await render();const e=document.getElementById('tfq');if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(_){}}},250)" aria-label="Cari temuan"></div>
+  <div class="note" style="margin:10px 0"><b>Batas waktu perbaikan (otomatis)</b>, dihitung dari batas penyampaian laporan audit ${S.ba.batasLapor?'<b>'+esc(tglID(S.ba.batasLapor))+'</b>':'<span class="warn">belum diisi (isi di Berita Acara)</span>'}:
+   <div class="row" style="align-items:center;margin:6px 0 0"><span><b>Kritikal</b>: segera saat ditemukan</span>
+   <span><b>Mayor</b>: <input type="number" min="0" style="width:64px" value="${esc(T.MAYOR)}" oninput="setTg('MAYOR',this.value)" onchange="render()"> hari → <b>${esc(batasTxt('MAYOR'))}</b></span>
+   <span><b>Minor</b>: <input type="number" min="0" style="width:64px" value="${esc(T.MINOR)}" oninput="setTg('MINOR',this.value)" onchange="render()"> hari → <b>${esc(batasTxt('MINOR'))}</b></span></div></div>
+  <div class="row"><button class="btn" onclick="exportDoc('L5')">Unduh Lampiran 5 (Rekapitulasi)</button><button class="btn" onclick="exportDoc('L6')">Unduh Lampiran 6 (Formulir NC)</button><span class="mu">Unduhan memuat semua temuan, tanpa memperhatikan filter.</span></div>
+  <table><tr><th>No NC</th><th>Sub-elemen</th><th>Kategori</th><th>Uraian</th><th>Batas perbaikan</th></tr>${F.map(x=>`<tr><td style="white-space:nowrap"><b>${x.no}</b></td><td>${x.it.id} ${esc(x.it.name)}<br><span class="mu">nilai ${x.n.v}/${x.it.max}</span></td><td><span class="tag ${x.k}">${x.k}</span>${x.k==='MAYOR'&&loc30(x.n)?'<br><span class="mu">minor di '+x.n.locNC+'/'+x.n.locTot+' lokasi (&gt;30%)</span>':''}</td><td>${esc(x.txt)}
+   <details><summary class="mu">Tindak lanjut (auditi)</summary>${[['pj','Penanggung jawab'],['akar','Akar permasalahan'],['korektif','Tindakan korektif'],['preventif','Tindakan preventif'],['bukti','Bukti perbaikan'],['verif','Verifikasi tim auditor']].map(([f,l])=>`<label>${l}</label><textarea ${f==='verif'?'':'data-aud="1"'} oninput="setTL('${x.it.id}','${f}',this.value)">${esc((S.tindaklanjut[x.it.id]||{})[f])}</textarea>`).join('')}<label>Tanggal perbaikan</label><input type="date" data-aud="1" value="${esc((S.tindaklanjut[x.it.id]||{}).tgl)}" oninput="setTL('${x.it.id}','tgl',this.value)"></details></td><td style="white-space:nowrap">${esc(batasTxt(x.k))}</td></tr>`).join('')||`<tr><td colspan="5" class="mu">${L.length?'Tidak ada temuan yang cocok dengan filter.':'Belum ada ketidaksesuaian. Temuan muncul otomatis begitu ada nilai di bawah maksimum.'}</td></tr>`}</table></div>`}
 
 // ---------- Hasil ----------
 const SCOL=['var(--s1)','var(--s2)','var(--s3)','var(--s4)','var(--s5)','var(--s6)','var(--s7)'];
@@ -1178,7 +1194,7 @@ const BAG_BA=[['Profil auditi (nama, izin, komoditas, alamat, periode, tanggal B
  ['Kinerja keselamatan, faktor, dan data nasional',['kinerja','faktor','nas','tpkkp']],['Tim audit dan SK',['tim1','tim2','skTim','skTgl']],['Kontak awal dengan auditi',['kontak']],
  ['Kelayakan dan kecukupan',['tglKelayakan','kelayakan','kecukupan']],['Tenaga kerja (roster, jumlah pekerja, sertifikasi, kelas)',['roster','pekerja','sertifikasi','kelas']],
  ['Risiko dan tren',['topRisk','trend','alat','kli']],['Audit sebelumnya',['auditLalu']],['Masukan pemangku kepentingan',['masukan']],['Batas lapor dan versi edaran',['batasLapor','edaran']]];
-const BAG_PL=[['Tanggal mulai, provinsi, batas',['tgl','provinsi','batas']],['Parameter sampling',['params']],['Data area observasi',['areas']],['Tabel tenaga kerja (manpower)',['manpower']],
+const BAG_PL=[['Tanggal mulai, provinsi, batas',['tgl','provinsi','batas','tenggat']],['Parameter sampling',['params']],['Data area observasi',['areas']],['Tabel tenaga kerja (manpower)',['manpower']],
  ['Sub-elemen tidak berlaku dan metode',['na','mo']],['Relevansi departemen',['deptX','deptProf']],['Penyesuaian sampel lain (oa, lib, obj, pel)',['oa','lib','obj','pel']],['Jadwal pelaksanaan (bergantung pada area dan tenaga kerja)',['jadwal','jsig','jtunda']]];
 const cpj=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
 const empV=v=>v==null||v===''||v===0||(Array.isArray(v)&&!v.length)||(typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length);
