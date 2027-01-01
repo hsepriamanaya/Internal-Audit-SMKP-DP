@@ -935,7 +935,7 @@ function metLbl(it,i,c){let ms=(c.m||[]).filter(m=>mActive(it,i,c,m));if(!ms.len
 function negCp(t,st){
   t=String(t||'').replace(/^\s*(\(?[a-z0-9]{1,2}\)|[a-z]\.)\s*/i,'').replace(/^\s*(dan|atau|bahwa)\s+/i,'').replace(/[\s;,.]*(,?\s*(dan\/atau|dan|atau))?[\s;,.]*$/i,'').replace(/\s+/g,' ').trim();
   const tm=/\b(telah|sudah)\b/i.exec(t);
-  if(st==='Tidak sesuai'){if(tm)return t.replace(/\b(telah|sudah)\b/gi,'belum');return 'tidak terbukti bahwa '+t}
+  if(st==='Tidak sesuai'){if(tm)return t.replace(/\b(telah|sudah)\b/gi,'belum');return 'belum terpenuhi: '+t}
   // Sebagian
   const qre=/\b(seluruh|semua|setiap)\b/i,qm=qre.exec(t);
   if(!tm){if(qm&&qm.index===0)return t.replace(qre,'belum seluruh');return 'baru sebagian terpenuhi: '+t}
@@ -957,9 +957,8 @@ function basisTxt(x){const it=x.it,n=x.n,g={},gen=new Map();
   return a.concat(b).join('; ')}
 function uraian(x){const n=x.n,cps=ncCps(x),cl2=cpList(x),bs=basisTxt(x);
   const lok=n.lokasi?' di '+n.lokasi:(Object.keys(n.locAr||{}).some(a=>n.locAr[a]===2)?' di '+Object.keys(n.locAr).filter(a=>n.locAr[a]===2).join(', '):'');
-  const prob=n.masalah?n.masalah.replace(/[;.\s]+$/,''):(cps.length?'ketidaksesuaian':'[uraikan masalah]');
-  const det=cps.length?(n.masalah?'. Secara rinci: ':', yaitu ')+cl2:'';
-  return `Ditemukan bukti ${prob}${lok}${det}. Temuan ini berdasarkan ${bs||'[metode dan sampel bukti]'}.${loc30(n)?' Ketidaksesuaian ditemukan pada '+n.locNC+' dari '+n.locTot+' lokasi yang diperiksa ('+Math.round(Number(n.locNC)/Number(n.locTot)*100)+'%), melebihi 30%.':''} Hal ini tidak sesuai dengan penerapan SMKP ${refEl(x)}.`}
+  const prob=[n.masalah?n.masalah.replace(/[;.\s]+$/,''):'',cl2].filter(Boolean).join('; ')||'[uraikan masalah]';
+  return `Ditemukan bukti ${prob}${lok}. Temuan ini berdasarkan ${bs||'[metode dan sampel bukti]'}.${loc30(n)?' Ketidaksesuaian ditemukan pada '+n.locNC+' dari '+n.locTot+' lokasi yang diperiksa ('+Math.round(Number(n.locNC)/Number(n.locTot)*100)+'%), melebihi 30%.':''} Hal ini tidak sesuai dengan penerapan SMKP ${refEl(x)}.`}
 function docData(){const L=temuan(),b=S.ba;
   const ketua=(b.tim2.find(x=>/Ketua/.test(x.jabatan))||b.tim2[0]||{}).nama||'',aud=(b.tim2.find(x=>!/Ketua/.test(x.jabatan))||{}).nama||ketua;
   return {company:b.auditi,tglAudit:b.periode,ncs:L.map(x=>{const t=S.tindaklanjut[x.it.id]||{},n=x.n;
