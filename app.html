@@ -139,6 +139,7 @@ dialog::backdrop{background:rgba(8,20,26,.55)}
 body.navc .app{grid-template-columns:minmax(0,1fr)}body.navc .rail{display:none}body.navc #navTog{left:8px}body.navc #navTog svg{transform:rotate(180deg)}
 body.navc .top{padding-left:52px}body.navc main{padding-left:52px}
 @media(max-width:900px){#navTog{display:none}body.navc .rail{display:flex}body.navc .app{grid-template-columns:1fr}}
+.cpm{display:grid;gap:6px;margin:8px 0 0;padding-left:10px;border-left:3px solid var(--line)}.cpm label{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px;align-items:center;margin:0}.cpm label span{font-size:12.5px;color:var(--mut)}@media(max-width:700px){.cpm label{grid-template-columns:1fr}}
 @media print{.rail,#msg,#navTog{display:none}.app{display:block}}
 </style></head><body>
 <div class="app">
@@ -815,6 +816,15 @@ function tpFill(id,i){const it=MASTER.find(x=>x.id===id),d=S.ba.tpkkp.data;if(!d
    rtm:'Hasil penilaian TPKKP (kategori '+d.kategori+', total '+Number(d.total).toFixed(4).replace('.',',')+') untuk ditinjau dalam tinjauan manajemen'}[kind];
   const n=NV(id),c=(n.cp[i]=n.cp[i]||{st:'',bukti:''});if((c.bukti||'').includes(t))return toast('Catatan sudah ada');c.bukti=(c.bukti?c.bukti.replace(/[;.\s]+$/,'')+'; ':'')+t;save('nilai');render()}
 function setCp(id,i,f,v){const n=NV(id);(n.cp[i]=n.cp[i]||{st:'',bukti:''})[f]=v;save('nilai')}
+function setCpSt(id,i,v){setCp(id,i,'st',v);window._kf=id;render().then(()=>restoreFocus())}
+function setCpB(id,i,m,v){const n=NV(id),c=(n.cp[i]=n.cp[i]||{st:'',bukti:''});(c.b=c.b||{})[m]=v;save('nilai')}
+const MPH={TD:'Dokumen/rekaman yang ditinjau dan jumlah sampel',TR:'Rekaman yang ditinjau dan jumlah sampel',WWC:'Narasumber (jabatan) dan jumlah',KS:'Hasil kuesioner dan jumlah responden',FGD:'Peserta FGD dan hasil',OBS:'Area/objek yang diobservasi',UKUR:'Objek uji/pengukuran dan hasilnya'};
+const MVERB={TD:'terhadap',TR:'terhadap',WWC:'dengan',KS:'terhadap',FGD:'bersama',OBS:'di',UKUR:'terhadap'};
+const MORD=['TD','TR','WWC','KS','FGD','OBS','UKUR'];
+function cpMs(it,i,c){let ms=(c.m||[]).filter(m=>mActive(it,i,c,m));if(!ms.length)ms=c.m||[];return ms}
+// kolom bukti per metode: hanya untuk checkpoint Sebagian / Tidak sesuai
+function cpMet(it,i,c,r){if(!STL[r.st])return '';const b=r.b||{};
+  return `<div class="cpm">${cpMs(it,i,c).map(m=>`<label><span>${MN[m]}</span><input placeholder="${esc(MPH[m]||'Bukti')}" value="${esc(b[m]||'')}" oninput="setCpB('${it.id}',${i},'${m}',this.value)"></label>`).join('')}</div>`}
 function setF(id,f,v){NV(id)[f]=v;save('nilai')}
 // lokasi observasi per sub elemen: 1 = diperiksa sesuai, 2 = diperiksa ada temuan; hitungan >30% memicu Mayor
 function locSet(id,ai,st){const n=NV(id),a=samples().allAreas[ai];if(!a)return;n.locAr=n.locAr||{};if(st==='')delete n.locAr[a.nama];else n.locAr[a.nama]=Number(st);
@@ -848,7 +858,7 @@ function itemHTML(it){const na=S.plan.na[it.id],n=S.nilai[it.id]||{},k=kat(it),l
   const showNC=(k&&k!=='POSITIF')||!!(n.masalah||n.lokasi);
   const cpB=`  <p class="mu" style="margin:8px 0 4px">Checkpoint kriteria nilai tertinggi – metode sesuai tabel sampel Rencana Audit.</p>
   ${it.cp.map((c,i)=>{if(curMet().length&&!curMet().some(m=>c.m.includes(m)&&mActive(it,i,c,m)))return '';const r=(n.cp||{})[i]||{};return `<div class="cp">${i+1}. ${esc(cl(c.t))}${detHTML(it,i)}${tpNote(it,i,1)}<div>${c.m.map(m=>`<span class="pill ${mActive(it,i,c,m)?'':'off'}" title="${mActive(it,i,c,m)?'diambil':'tidak diambil (ubah di Rencana Audit)'}">${MN[m]}</span>`).join('')}</div>
-   <div class="row" style="margin:6px 0 0"><select style="width:140px" aria-label="Status checkpoint ${i+1}" onchange="setCp('${it.id}',${i},'st',this.value)">${['','Sesuai','Sebagian','Tidak sesuai'].map(o=>`<option ${o==r.st?'selected':''}>${o}</option>`).join('')}</select><input style="flex:1;min-width:220px" placeholder="Bukti: dokumen, rekaman, area, narasumber, dan jumlah sampel" value="${esc(r.bukti)}" oninput="setCp('${it.id}',${i},'bukti',this.value)"></div></div>`}).join('')}`,ncA=`<div><label>Masalah (untuk uraian ketidaksesuaian)</label><textarea oninput="setF('${it.id}','masalah',this.value)">${esc(n.masalah)}</textarea></div>
+   <div class="row" style="margin:6px 0 0"><select style="width:140px" aria-label="Status checkpoint ${i+1}" onchange="setCpSt('${it.id}',${i},this.value)">${['','Sesuai','Sebagian','Tidak sesuai'].map(o=>`<option ${o==r.st?'selected':''}>${o}</option>`).join('')}</select><input style="flex:1;min-width:220px" placeholder="Bukti umum (opsional; bila bukti berlaku untuk semua metode)" value="${esc(r.bukti)}" oninput="setCp('${it.id}',${i},'bukti',this.value)"></div>${cpMet(it,i,c,r)}</div>`}).join('')}`,ncA=`<div><label>Masalah (untuk uraian ketidaksesuaian)</label><textarea oninput="setF('${it.id}','masalah',this.value)">${esc(n.masalah)}</textarea></div>
   <div><label>Lokasi dan pelaksana</label><textarea oninput="setF('${it.id}','lokasi',this.value)">${esc(n.lokasi)}</textarea></div>`,ncB=`<div><label>Lokasi diperiksa / lokasi dengan temuan (&gt;30% jadi Mayor)</label>${locHTML(it,n)}<div class="row" style="margin:0"><input type="number" style="width:90px" value="${esc(n.locTot||'')}" oninput="setF('${it.id}','locTot',this.value)" onchange="render()"> / <input type="number" style="width:90px" value="${esc(n.locNC||'')}" oninput="setF('${it.id}','locNC',this.value)" onchange="render()">${loc30(n)?'<span class="warn">&gt;30% → Mayor</span>':''}</div>
   <label>Eskalasi manual</label><select onchange="setF('${it.id}','esc',this.value);render()">${['','Mayor','Kritikal'].map(o=>`<option ${o==n.esc?'selected':''}>${o}</option>`).join('')}</select></div>`,rubAll=`${(it.var?it.var.map(x=>`<div class="mu" style="margin-top:6px"><b>${esc(x.label)}</b></div>`+(x.lv||[]).map((t,v)=>t&&v<=it.max?`<div class="rub"><b>${v}</b> ${esc(cl(t))}</div>`:'').join('')).join(''):lv.map((t,v)=>t&&v<=it.max?`<div class="rub"><b>${v}</b> ${esc(cl(t))}</div>`:'').join(''))}`;
   return `<div class="item ${na?'':(k||'')}" id="it-${it.id}" data-id="${it.id}" tabindex="0" style="${na?'opacity:.55':''}"><div class="hd"><div class="tt"><span class="id">${it.id}</span>${esc(it.name)} <span class="mu">· maks ${it.max}</span></div>
@@ -916,19 +926,29 @@ function temuan(){
   const myNo={};L.forEach(x=>{const sub=x.it.id.split('.').slice(0,2).join('.');
     if(x.k==='MAYOR'){if(!(sub in myNo))myNo[sub]=cnt.MAYOR_N=(cnt.MAYOR_N||0)+1;x.cnt=myNo[sub]}else{cnt[x.k]=(cnt[x.k]||0)+1;x.cnt=cnt[x.k]}
     x.no=pre[x.k]+'-'+String(x.cnt).padStart(2,'0');x.txt=uraian(x)});return L}
-function refEl(x){const it=x.it,c=parOf(it.id);if(!c)return 'Sub Elemen '+it.id+' ('+it.name+')';
-  return 'Sub-sub Elemen '+it.id+' ('+it.name+') pada Sub Elemen '+c+' ('+SUBN[c]+')'}
-function mayorNote(x){const c=parOf(x.it.id);if(!c||x.k!=='MAYOR')return '';const g=subAgg(x.it);
-  return g<50?' Nilai gabungan seluruh sub-sub elemen pada Sub Elemen '+c+' sebesar '+Math.round(g)+'% (di bawah 50%), sehingga ketidaksesuaian ini dikategorikan Mayor pada tingkat Sub Elemen '+c+'.':''}
-function uraian(x){const n=x.n,it=x.it;
-  const ev=it.cp.map((c,i)=>{const r=(n.cp||{})[i];return r&&r.bukti?r.bukti:null}).filter(Boolean);
-  const nc=it.cp.map((c,i)=>(n.cp||{})[i]&&['Tidak sesuai','Sebagian'].includes(n.cp[i].st)?c.t:null).filter(Boolean);
-  return `Ditemukan bukti ${n.masalah||(nc.length?nc.join('; '):'[uraikan masalah]')}${n.lokasi?' di '+n.lokasi:(Object.keys(n.locAr||{}).some(a=>n.locAr[a]===2)?' di '+Object.keys(n.locAr).filter(a=>n.locAr[a]===2).join(', '):'')} berdasarkan ${ev.length?ev.join('; '):'[metode dan sampel bukti]'}.${loc30(n)?' Ketidaksesuaian ditemukan pada '+n.locNC+' dari '+n.locTot+' lokasi yang diperiksa ('+Math.round(Number(n.locNC)/Number(n.locTot)*100)+'%), melebihi 30%.':''} Hal ini tidak sesuai dengan penerapan SMKP ${refEl(x)}.${mayorNote(x)}`}
+function refEl(x){const it=x.it;return (parOf(it.id)?'Sub-sub Elemen ':'Sub Elemen ')+it.id}
+// PLOR: hanya checkpoint bermasalah (Sebagian / Tidak sesuai) yang masuk uraian temuan; yang Sesuai tidak dimasukkan
+const STL={'Sebagian':'sebagian sesuai','Tidak sesuai':'tidak sesuai'};
+function ncCps(x){const n=x.n,it=x.it;return it.cp.map((c,i)=>({c,i,r:(n.cp||{})[i]||{}})).filter(o=>STL[o.r.st])}
+function metLbl(it,i,c){let ms=(c.m||[]).filter(m=>mActive(it,i,c,m));if(!ms.length)ms=c.m||[];const nm=ms.map(m=>MN[m]||m);return nm.length>1?nm.slice(0,-1).join(', ')+' dan '+nm[nm.length-1]:(nm[0]||'')}
+function cpList(x){return ncCps(x).map(o=>cl(o.c.t).replace(/[;.\s]+$/,'')+' ('+STL[o.r.st]+')').join('; ')}
+function cpEvid(it,i,c,r){const o=[];MORD.forEach(m=>{const t=r.b&&r.b[m]&&String(r.b[m]).trim();if(t&&(c.m||[]).includes(m))o.push({m,t:t.replace(/[;.\s]+$/,'')})});return o}
+function basisTxt(x){const it=x.it,n=x.n,g={},gen=new Map();
+  it.cp.forEach((c,i)=>{const r=(n.cp||{})[i];if(!r||r.st==='Sesuai')return;
+    cpEvid(it,i,c,r).forEach(e=>{(g[e.m]=g[e.m]||[]).push(e.t)});
+    if(r.bukti&&r.bukti.trim()){const l=metLbl(it,i,c),b=r.bukti.replace(/[;.\s]+$/,'');if(!gen.has(l))gen.set(l,[]);gen.get(l).push(b)}});
+  const a=MORD.filter(m=>g[m]).map(m=>MN[m]+' '+MVERB[m]+' '+g[m].join(' dan ')),b=[...gen].map(([l,v])=>(l?l+' terhadap ':'')+v.join(' dan '));
+  return a.concat(b).join('; ')}
+function uraian(x){const n=x.n,cps=ncCps(x),cl2=cpList(x),bs=basisTxt(x);
+  const lok=n.lokasi?' di '+n.lokasi:(Object.keys(n.locAr||{}).some(a=>n.locAr[a]===2)?' di '+Object.keys(n.locAr).filter(a=>n.locAr[a]===2).join(', '):'');
+  const prob=n.masalah?n.masalah.replace(/[;.\s]+$/,''):(cps.length?'ketidaksesuaian':'[uraikan masalah]');
+  const det=cps.length?(n.masalah?'. Rincian checkpoint: ':', yaitu ')+cl2:'';
+  return `Ditemukan bukti ${prob}${lok}${det}. Temuan ini berdasarkan ${bs||'[metode dan sampel bukti]'}.${loc30(n)?' Ketidaksesuaian ditemukan pada '+n.locNC+' dari '+n.locTot+' lokasi yang diperiksa ('+Math.round(Number(n.locNC)/Number(n.locTot)*100)+'%), melebihi 30%.':''} Hal ini tidak sesuai dengan penerapan SMKP ${refEl(x)}.`}
 function docData(){const L=temuan(),b=S.ba;
   const ketua=(b.tim2.find(x=>/Ketua/.test(x.jabatan))||b.tim2[0]||{}).nama||'',aud=(b.tim2.find(x=>!/Ketua/.test(x.jabatan))||{}).nama||ketua;
   return {company:b.auditi,tglAudit:b.periode,ncs:L.map(x=>{const t=S.tindaklanjut[x.it.id]||{},n=x.n;
-   return {no:x.no,kat:x.k,masalah:n.masalah||x.it.cp.filter((c,i)=>n.cp&&n.cp[i]&&n.cp[i].st&&n.cp[i].st!=='Sesuai').map(c=>c.t).join('; '),lokasi:n.lokasi,
-    bukti:x.it.cp.map((c,i)=>(n.cp||{})[i]&&n.cp[i].bukti?n.cp[i].bukti:null).filter(Boolean),
+   return {no:x.no,kat:x.k,masalah:n.masalah||cpList(x),lokasi:n.lokasi,
+    bukti:x.it.cp.flatMap((c,i)=>{const r=(n.cp||{})[i];if(!r||r.st==='Sesuai')return [];return cpEvid(x.it,i,c,r).map(e=>MN[e.m]+' '+MVERB[e.m]+' '+e.t).concat(r.bukti&&r.bukti.trim()?[r.bukti]:[])}),
     ref:['Elemen '+x.it.el+' '+ELN[x.it.el],'Sub Elemen '+x.it.id+' '+x.it.name],uraian:x.txt,batas:S.plan.batas,auditor:aud,auditi:b.ktt,
     pj:t.pj,akar:t.akar,korektif:t.korektif,preventif:t.preventif,buktiTL:t.bukti,tglPerbaikan:t.tgl,verifikasi:t.verif}})}}
 let _docP;function ensureDoc(){if(window.DocGen)return Promise.resolve();if(_docP)return _docP;
