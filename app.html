@@ -134,7 +134,12 @@ dialog::backdrop{background:rgba(8,20,26,.55)}
  .steps{flex-direction:row;overflow-x:auto;gap:4px}.steps button{width:auto;white-space:nowrap}.steps hr{display:none}.steps .p{display:none}.railfoot{margin:0;flex-direction:row;align-items:center;flex-wrap:wrap}
  .top{padding:16px 16px 4px}.top h1{font-size:23px}main{padding:8px 14px 48px}.card{padding:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-@media print{.rail,#msg{display:none}.app{display:block}}
+#navTog{position:fixed;top:10px;left:246px;z-index:60;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--card,#fff);color:var(--ink,#123);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 1px 4px rgba(0,0,0,.25);opacity:.85;transition:left .15s}
+#navTog:hover,#navTog:focus-visible{opacity:1;outline:2px solid var(--pri,#0a6c7f)}#navTog svg{width:14px;height:14px;transition:transform .15s}
+body.navc .app{grid-template-columns:minmax(0,1fr)}body.navc .rail{display:none}body.navc #navTog{left:8px}body.navc #navTog svg{transform:rotate(180deg)}
+body.navc .top{padding-left:52px}body.navc main{padding-left:52px}
+@media(max-width:900px){#navTog{display:none}body.navc .rail{display:flex}body.navc .app{grid-template-columns:1fr}}
+@media print{.rail,#msg,#navTog{display:none}.app{display:block}}
 </style></head><body>
 <div class="app">
 <aside class="rail">
@@ -147,6 +152,7 @@ dialog::backdrop{background:rgba(8,20,26,.55)}
 <div id="bar" aria-hidden="true"><i></i></div><div id="busy" role="status" aria-live="polite"><span class="sp"></span><span id="busyT">Memproses…</span></div>
 <div class="work"><header class="top"><div class="grow"><h1 id="ttl"></h1><p id="sub"></p></div><div id="act"></div></header><main id="main"></main></div>
 </div>
+<button id="navTog" type="button" onclick="navToggle()" aria-label="Ciutkan navigasi" title="Ciutkan/bentangkan navigasi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></button>
 <div id="msg" role="status" aria-live="polite"></div>
 <dialog id="dlg"><form method="dialog" onsubmit="return App.saveCfg(event)"><h2>Koneksi spreadsheet</h2>
 <p class="mu">Pilih koneksi tersimpan atau tambahkan yang baru. Kunci akses tidak disimpan setelah Anda keluar.</p>
@@ -169,7 +175,7 @@ const frame=()=>new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;r()}};req
 async function busy(msg,fn){Busy.start(msg,true);try{await frame();return await fn()}finally{Busy.end()}}
 // ---------- Store: Apps Script bila dikonfigurasi, jika tidak localStorage ----------
 const Store={
-  role:'admin',_c:null,cur(){if(this._c)return this._c; // id audit dikunci per tab agar tab/halaman lain tidak bisa mengalihkan tujuan simpan
+  role:'admin',bg:0,_c:null,cur(){if(this._c)return this._c; // id audit dikunci per tab agar tab/halaman lain tidak bisa mengalihkan tujuan simpan
     let id='';try{id=sessionStorage.getItem('smkp_cur_tab')||localStorage.getItem('smkp_cur')||''}catch(e){}id=id||'a1';try{sessionStorage.setItem('smkp_cur_tab',id)}catch(e){}this._c=id;return id},
   url(){try{return localStorage.getItem('smkp_url')||window.SMKP_DEFAULT_URL||''}catch(e){return window.SMKP_DEFAULT_URL||''}},
   key(){try{return sessionStorage.getItem('smkp_key')||''}catch(e){return''}},
@@ -200,13 +206,16 @@ const Store={
   async set0(k,v){
     if(this.url()){await this.call({a:'set',key:k,value:v});return}
     try{localStorage.setItem('smkp:'+k,JSON.stringify(v))}catch(e){}},
-  async call(b,n){if(n)return this.call0(b,n);Busy.start('Menghubungi cloud…');try{return await this.call0(b,0)}finally{Busy.end()}},
+  async call(b,n){if(n||this.bg)return this.call0(b,n);Busy.start('Menghubungi cloud…');try{return await this.call0(b,0)}finally{Busy.end()}},
   async call0(b,n){n=n||0;b.k=this.key();
     const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),b.a==='mset'?60000:30000);
     try{const r=await fetch(this.url(),{method:'POST',body:JSON.stringify(b),signal:ac.signal}).finally(()=>clearTimeout(tm));const j=await r.json();if(!j.ok){if(j.err==='auth'||j.err==='forbidden'||j.err==='readonly'){n=9;}throw new Error(j.err)}if(j.role)this.role=j.role;return j}
     catch(e){if(e.name==='AbortError')e=new Error('waktu habis (server Apps Script lambat)');if(n<2&&!/^(auth|forbidden|readonly|action|locked|too_big)$/.test(e.message)){await new Promise(r=>setTimeout(r,1500));return this.call0(b,n+1)}throw e}}
 };
 const $=(s,r)=>(r||document).querySelector(s);
+function navSet(c,keep){document.body.classList.toggle('navc',c);const b=document.getElementById('navTog');if(b){b.setAttribute('aria-label',c?'Bentangkan navigasi':'Ciutkan navigasi');b.setAttribute('aria-expanded',String(!c))}if(!keep)try{localStorage.setItem('smkp:navc',c?'1':'0')}catch(e){}}
+function navToggle(){navSet(!document.body.classList.contains('navc'))}
+try{navSet(localStorage.getItem('smkp:navc')==='1',1)}catch(e){}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(t){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display='none',3200)}
 
@@ -296,7 +305,8 @@ async function chk(k){
     if(confirm('Bagian "'+k+'" di cloud sudah diubah dari tab/perangkat lain setelah tab ini memuatnya.\n\nOK = timpa cloud dengan isi tab ini (perubahan dari tempat lain HILANG).\nBatal = pakai isi cloud (isi tab ini diunduh dulu sebagai file cadangan, lalu halaman dimuat ulang).')){base[k]=H(JSON.stringify(cur||null));return true}
     dlBackup(k);Object.keys(dirty).forEach(x=>{clearTimeout(pend[x]);clearTimeout(_dr[x]);drDel(x);delete dirty[x]});UNL=true;location.reload();return false
   }finally{inC[k]=0}}
-async function doSave(k){const v0=ver[k]||0;try{
+async function doSave(k){Store.bg++;try{return await doSave0(k)}finally{Store.bg--}}
+async function doSave0(k){const v0=ver[k]||0;try{
   if(isBad(k)){warnBar();delete dirty[k];$('#sync').textContent='DIBLOKIR: data cloud gagal terbaca';return}
   if(k==='tindaklanjut'){const a={},v={};for(const id in S.tindaklanjut){const {verif,...r}=S.tindaklanjut[id];a[id]=r;if(verif)v[id]=verif}
     await Store.set(K('tl_auditi'),a);if(Store.role!=='auditee')await Store.set(K('tl_verif'),v);base[k]=H(JSON.stringify([a,v]))}
