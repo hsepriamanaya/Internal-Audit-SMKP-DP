@@ -6,6 +6,11 @@ let FONT='Times New Roman',WSCALE=1,LINE=240,CSZ;const SZ=24; // 12pt
 const LETTER={width:12240,height:15840}; // 21.59 x 27.94 cm
 const MARG={top:1440,bottom:1440,left:1440,right:1440}; // 2.54 cm
 const CW=12240-2880; // lebar konten (DXA)
+const PGM={top:1418,bottom:1418,left:1701,right:1418,header:709,footer:567}; // A4: atas/bawah 2,5 cm, kiri 3 cm, kanan 2,5 cm
+// footer standar: judul dokumen di kiri, "Halaman X dari Y" di kanan, garis tipis di atasnya
+function stdFooter(left,width,font){const f=font||FONT,g={font:f,size:16,color:'595959'};
+  return new D.Footer({children:[new Paragraph({tabStops:[{type:'right',position:width}],spacing:{before:0,after:0},border:{top:{style:BorderStyle.SINGLE,size:4,color:'7F7F7F',space:4}},
+    children:[new TextRun(Object.assign({text:String(left||'')},g)),new TextRun(Object.assign({text:'\tHalaman '},g)),new TextRun(Object.assign({children:[D.PageNumber.CURRENT]},g)),new TextRun(Object.assign({text:' dari '},g)),new TextRun(Object.assign({children:[D.PageNumber.TOTAL_PAGES]},g))]})]})}
 const B={style:BorderStyle.SINGLE,size:4,color:'000000'}, BR={top:B,bottom:B,left:B,right:B};
 const NB={style:BorderStyle.NONE,size:0,color:'FFFFFF'}, NBR={top:NB,bottom:NB,left:NB,right:NB};
 function run(t,o){return new TextRun(Object.assign({text:String(t==null?'':t),font:FONT,size:SZ},o||{}))}
@@ -50,27 +55,27 @@ function ncPage(d,nc,last){
    ttd('Nama Auditor',nc.auditor,'',CW)];
   if(!last) out.push(new Paragraph({children:[new PageBreak()]}));
   return out}
-function lampiran6(d){return new Document({styles:{default:{document:{run:{font:FONT,size:SZ}}}},sections:[{properties:{page:{size:LETTER,margin:MARG}},children:d.ncs.flatMap((n,i)=>ncPage(d,n,i===d.ncs.length-1))}]})}
+function lampiran6(d){return new Document({styles:{default:{document:{run:{font:FONT,size:SZ}}}},sections:[{properties:{page:{size:LETTER,margin:MARG}},footers:{default:stdFooter('Lampiran 6 – Formulir Ketidaksesuaian dan Tindak Lanjut – '+(d.company||''),CW)},children:d.ncs.flatMap((n,i)=>ncPage(d,n,i===d.ncs.length-1))}]})}
 
 // ---- Lampiran 5: rekapitulasi ----
 function lampiran5(d){const w=[600,1900,4400,1260,1200],hd=['No','NOMOR KETIDAKSESUAIAN','DESKRIPSI KETIDAKSESUAIAN','KATEGORI','BATAS WAKTU PERBAIKAN'];
   const rows=[hd.map((h,i)=>cell(h,w[i],{b:true,al:AlignmentType.CENTER,fill:'D9D9D9'}))].concat(d.ncs.map((n,i)=>[cell(i+1,w[0],{al:AlignmentType.CENTER}),cell(n.no,w[1]),cell(n.uraian||'',w[2]),cell(n.kat,w[3],{al:AlignmentType.CENTER}),cell(fmtTgl(n.batas),w[4])]));
-  return new Document({styles:{default:{document:{run:{font:FONT,size:22}}}},sections:[{properties:{page:{size:LETTER,margin:MARG}},children:[head('FORMULIR REKAPITULASI KETIDAKSESUAIAN'),kv('Nama Perusahaan',d.company),kv('Tanggal Audit',d.tglAudit),para(''),table(rows,w)]}]})}
+  return new Document({styles:{default:{document:{run:{font:FONT,size:22}}}},sections:[{properties:{page:{size:LETTER,margin:MARG}},footers:{default:stdFooter('Lampiran 5 – Rekapitulasi Ketidaksesuaian – '+(d.company||''),CW)},children:[head('FORMULIR REKAPITULASI KETIDAKSESUAIAN'),kv('Nama Perusahaan',d.company),kv('Tanggal Audit',d.tglAudit),para(''),table(rows,w)]}]})}
 
 
 // ---- Lampiran 2: RTL (landscape) ----
 const LAND={width:12240,height:15840,orientation:D.PageOrientation.LANDSCAPE};
 function lampiran2(d){const CWL=15840-2880,w=[450,1350,3000,2600,3100,1250,1210];const hd=['No','Nomor Ketidaksesuaian','Deskripsi Ketidaksesuaian','Akar Permasalahan','Tindakan Koreksi','Penanggung Jawab','Batas Waktu Perbaikan'];
   const rows=[hd.map((h,i)=>cell(h,w[i],{b:true,al:AlignmentType.CENTER,fill:'D9D9D9'}))].concat(d.ncs.map((n,i)=>[cell(i+1,w[0],{al:AlignmentType.CENTER}),cell(n.no,w[1]),cell(n.uraian||'',w[2]),cell(n.akar||'',w[3]),cell([para('Korektif:',{b:true}),para(n.korektif||''),para('Preventif:',{b:true}),para(n.preventif||'')],w[4]),cell(n.pj||'',w[5]),cell(fmtTgl(n.batas),w[6])]));
-  return new Document({styles:{default:{document:{run:{font:FONT,size:20}}}},sections:[{properties:{page:{size:LAND,margin:MARG}},children:[head('FORMULIR RENCANA TINDAK LANJUT KETIDAKSESUAIAN AUDIT\nPENERAPAN SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN'),kv('Nama Perusahaan',d.company),kv('Tanggal Audit',d.tglAudit),para(''),table(rows,w)]}]})}
+  return new Document({styles:{default:{document:{run:{font:FONT,size:20}}}},sections:[{properties:{page:{size:LAND,margin:MARG}},footers:{default:stdFooter('Lampiran 2 – Rencana Tindak Lanjut Ketidaksesuaian – '+(d.company||''),15840-2880)},children:[head('FORMULIR RENCANA TINDAK LANJUT KETIDAKSESUAIAN AUDIT\nPENERAPAN SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN'),kv('Nama Perusahaan',d.company),kv('Tanggal Audit',d.tglAudit),para(''),table(rows,w)]}]})}
 // ---- Lampiran 3: Kesesuaian ----
 function lampiran3(d){const w=[2200,7160],rows=[];
   d.kes.forEach(k=>{rows.push([cell('Elemen',w[0],{b:true,fill:'F2F2F2'}),cell(k.elemen,w[1],{fill:'F2F2F2'})],[cell('Sub Elemen',w[0],{b:true}),cell(k.sub,w[1])],[cell('Keterangan',w[0],{b:true}),cell(k.ket||'',w[1],{})])});
-  return new Document({styles:{default:{document:{run:{font:FONT,size:SZ}}}},sections:[{properties:{page:{size:LETTER,margin:MARG}},children:[head('FORMULIR KESESUAIAN AUDIT\nPENERAPAN SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN'),kv('Nama Perusahaan',d.company),kv('Tanggal Audit',d.tglAudit),para('Uraian Kesesuaian',{b:true,before:80}),table(rows,w)]}]})}
+  return new Document({styles:{default:{document:{run:{font:FONT,size:SZ}}}},sections:[{properties:{page:{size:LETTER,margin:MARG}},footers:{default:stdFooter('Lampiran 3 – Kesesuaian Audit – '+(d.company||''),CW)},children:[head('FORMULIR KESESUAIAN AUDIT\nPENERAPAN SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN'),kv('Nama Perusahaan',d.company),kv('Tanggal Audit',d.tglAudit),para('Uraian Kesesuaian',{b:true,before:80}),table(rows,w)]}]})}
 // ---- Lampiran 4: Rekomendasi & OFI ----
 function lampiran4(d){const w=[3000,6360],rows=[];
   d.ofi.forEach(k=>{rows.push([cell('Elemen',w[0],{b:true,fill:'F2F2F2'}),cell(k.elemen,w[1],{fill:'F2F2F2'})],[cell('Sub Elemen',w[0],{b:true}),cell(k.sub,w[1])],[cell('Rekomendasi dan Peluang untuk Perbaikan',w[0],{b:true}),cell(k.ket||'',w[1])])});
-  return new Document({styles:{default:{document:{run:{font:FONT,size:SZ}}}},sections:[{properties:{page:{size:LETTER,margin:MARG}},children:[head('FORMULIR REKOMENDASI DAN PELUANG UNTUK PERBAIKAN\nPENERAPAN SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN *)'),kv('Nama Perusahaan Auditi',d.company),kv('Tanggal Audit',d.tglAudit),para('Uraian Rekomendasi dan Peluang untuk Perbaikan',{b:true,before:80}),table(rows,w)]}]})}
+  return new Document({styles:{default:{document:{run:{font:FONT,size:SZ}}}},sections:[{properties:{page:{size:LETTER,margin:MARG}},footers:{default:stdFooter('Lampiran 4 – Rekomendasi dan Peluang Perbaikan – '+(d.company||''),CW)},children:[head('FORMULIR REKOMENDASI DAN PELUANG UNTUK PERBAIKAN\nPENERAPAN SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN *)'),kv('Nama Perusahaan Auditi',d.company),kv('Tanggal Audit',d.tglAudit),para('Uraian Rekomendasi dan Peluang untuk Perbaikan',{b:true,before:80}),table(rows,w)]}]})}
 // ---- Lampiran 1: Excel minimal via JSZip ----
 function xe(v){return String(v==null?'':v).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 function colL(n){let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
@@ -233,16 +238,16 @@ async function toBlob(doc){return Packer.toBlob(doc)}
 async function toBuffer(doc){return Packer.toBuffer(doc)}
 // ---- Berita Acara Hasil Pelaksanaan Tahapan Awal Audit Internal ----
 function beritaAcara(d){
-  const A4={width:11906,height:16838},M={top:1134,bottom:1134,left:1134,right:1134},W=11906-2268,F='Arial',Z=21;
+  const A4={width:11906,height:16838},M=PGM,W=9638,SC=(11906-M.left-M.right)/9638,F='Arial',Z=21;
   const r=(t,o)=>new TextRun(Object.assign({text:String(t==null?'':t),font:F,size:Z},o||{}));
   const p=(t,o)=>{o=o||{};const ls=String(t==null?'':t).split('\n');return new Paragraph({alignment:o.al||AlignmentType.LEFT,keepNext:o.keepNext,indent:o.ind?{left:o.ind}:undefined,spacing:{before:o.before||0,after:o.after==null?100:o.after,line:o.line||276},
     children:ls.flatMap((l,i)=>[r(l,{bold:o.b,italics:o.i,size:o.size}),...(i<ls.length-1?[new TextRun({break:1})]:[])])})};
   const h1=t=>p(t,{b:true,size:24,before:260,after:120,keepNext:true});
   const h2=t=>p(t,{b:true,before:160,after:80,keepNext:true});
-  const c=(t,w,o)=>{o=o||{};return new TableCell({width:{size:w,type:WidthType.DXA},borders:BR,verticalAlign:VerticalAlign.CENTER,margins:{top:50,bottom:50,left:90,right:90},
+  const c=(t,w,o)=>{o=o||{};return new TableCell({width:{size:Math.round(w*SC),type:WidthType.DXA},borders:BR,verticalAlign:VerticalAlign.CENTER,margins:{top:50,bottom:50,left:90,right:90},
     shading:o.fill?{type:ShadingType.CLEAR,fill:o.fill,color:'auto'}:undefined,children:[p(t,{b:o.b,al:o.al,after:0})]})};
   const hdr=(cols,w)=>new TableRow({tableHeader:true,cantSplit:true,children:cols.map((x,i)=>c(x,w[i],{b:true,fill:'D9D9D9',al:AlignmentType.CENTER}))});
-  const tbl=(rows,w)=>new Table({width:{size:w.reduce((a,b)=>a+b,0),type:WidthType.DXA},columnWidths:w,rows});
+  const tbl=(rows,w)=>{w=w.map(x=>Math.round(x*SC));return new Table({width:{size:w.reduce((a,b)=>a+b,0),type:WidthType.DXA},columnWidths:w,rows})};
   const row=(cells,w,o)=>new TableRow({cantSplit:true,children:cells.map((x,i)=>c(x,w[i],Object.assign({},o&&o[i])))});
   const CT=AlignmentType.CENTER;
   const kvT=(rows)=>{const w=[3600,W-3600];return tbl(rows.map(x=>row([x[0],x[1]],w)),w)};
@@ -309,18 +314,22 @@ function beritaAcara(d){
   out.push(h1('PENUTUP'),p(`Berita Acara Hasil Pelaksanaan Tahapan Awal Audit Internal Sistem Manajemen Keselamatan Pertambangan ini dibuat pada tanggal ${d.tglBA||'………………'}, dan diketahui oleh klien audit, tim audit, serta auditor.`,{al:AlignmentType.JUSTIFIED}));
   {const w=[1900,2900,2900,W-7700];const sg=(jab,nama)=>new TableRow({cantSplit:true,height:{value:1500,rule:'atLeast'},children:[c(jab,w[0],{b:true}),c('\n\n'+(nama||'')+'\n(Nama)',w[1],{al:CT}),c('\n\n…………………………\n(Tanda Tangan)',w[2],{al:CT}),c('\n\n'+(d.tglBA||'')+'\n(Tanggal)',w[3],{al:CT})]});
    out.push(tbl([sg('Ketua Tim Audit',d.ketua),sg('Kepala Teknik Tambang',b.ktt)],w))}
-  return new Document({styles:{default:{document:{run:{font:F,size:Z}}}},sections:[{properties:{page:{size:A4,margin:M}},children:out}]})}
+  return new Document({styles:{default:{document:{run:{font:F,size:Z}}}},sections:[{properties:{page:{size:A4,margin:M}},footers:{default:stdFooter('Berita Acara Tahap Awal Audit Internal SMKP – '+(d.co||''),A4.width-M.left-M.right,F)},children:out}]})}
 
 
 // ---- Rencana Audit ----
 function rencanaAudit(d){
-  const A4={width:11906,height:16838},M={top:1134,bottom:1134,left:1134,right:1134},W=11906-2268,F='Arial',Z=20,CT=AlignmentType.CENTER;
+  const A4={width:11906,height:16838},M=PGM,W=9638,SC=(11906-M.left-M.right)/9638,F='Arial',Z=20,CT=AlignmentType.CENTER;
   const r=(t,o)=>new TextRun(Object.assign({text:String(t==null?'':t),font:F,size:Z},o||{}));
-  const p=(t,o)=>{o=o||{};const ls=String(t==null?'':t).split('\n');return new Paragraph({alignment:o.al||AlignmentType.LEFT,keepNext:o.keepNext,pageBreakBefore:!!o.pb,spacing:{before:o.before||0,after:o.after==null?40:o.after},
+  const p=(t,o)=>{o=o||{};const ls=String(t==null?'':t).split('\n');return new Paragraph({alignment:o.al||AlignmentType.LEFT,keepNext:o.keepNext,pageBreakBefore:!!o.pb,spacing:{before:o.before||0,after:o.after==null?40:o.after,line:o.line||264},
     children:ls.flatMap((l,i)=>[r(l,{bold:o.b||(o.b1&&i===0),size:o.size}),...(i<ls.length-1?[new TextRun({break:1})]:[])])})};
-  const c=(t,w,o)=>{o=o||{};const kids=(Array.isArray(t)?t:[t]).map(x=>x instanceof Paragraph?x:p(x,{b:o.b,al:o.al,b1:o.b1,keepNext:o.kn}));
-    return new TableCell({width:{size:w,type:WidthType.DXA},columnSpan:o.span,borders:BR,verticalAlign:VerticalAlign.TOP,margins:{top:40,bottom:40,left:80,right:80},shading:o.fill?{type:ShadingType.CLEAR,fill:o.fill,color:'auto'}:undefined,children:kids})};
-  const tb=(rows,w)=>new Table({width:{size:w.reduce((a,b)=>a+b,0),type:WidthType.DXA},columnWidths:w,rows});
+  // sel kegiatan jadwal: judul tebal, nama metode tebal, label "Elemen :" tebal, nomor elemen biasa
+  const schP=t=>String(t==null?'':t).split('\n').map((l,i)=>{if(i===0)return new Paragraph({keepNext:true,spacing:{before:0,after:20,line:264},children:[r(l,{bold:true})]});
+    const el=/^Elemen\s*:\s*(.*)$/.exec(l);if(el)return new Paragraph({alignment:AlignmentType.LEFT,spacing:{before:0,after:40,line:264},children:[r('Elemen : ',{bold:true}),r(el[1])]});
+    const meth=l.length<=50&&!/:/.test(l);return new Paragraph({keepNext:meth,spacing:{before:meth?60:0,after:10,line:264},children:[r(l,{bold:meth})]})});
+  const c=(t,w,o)=>{o=o||{};const kids=o.sch?schP(t):(Array.isArray(t)?t:[t]).map(x=>x instanceof Paragraph?x:p(x,{b:o.b,al:o.al,b1:o.b1,keepNext:o.kn}));
+    return new TableCell({width:{size:Math.round(w*SC),type:WidthType.DXA},columnSpan:o.span,borders:BR,verticalAlign:VerticalAlign.TOP,margins:{top:40,bottom:40,left:80,right:80},shading:o.fill?{type:ShadingType.CLEAR,fill:o.fill,color:'auto'}:undefined,children:kids})};
+  const tb=(rows,w)=>{w=w.map(x=>Math.round(x*SC));return new Table({width:{size:w.reduce((a,b)=>a+b,0),type:WidthType.DXA},columnWidths:w,rows})};
   const tr=(cells,h,sp)=>new TableRow({cantSplit:!sp,tableHeader:!!h,children:cells});
   const list=a=>a.length?a.map((x,i)=>p((a.length>1?(i+1)+'. ':'')+x,{after:20})):[p('-')];
   const out=[p('RENCANA AUDIT',{b:true,al:CT,size:26,after:20}),p('SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN',{b:true,al:CT,size:26,after:160})];
@@ -338,7 +347,7 @@ function rencanaAudit(d){
   if(!d.hari.length)rows.push(tr([c('Belum disusun. Isi tanggal mulai Tahap II lalu gunakan Susun otomatis di web.',W,{span:3})]));
   d.hari.forEach(h=>{rows.push(tr([c(h.label,W,{span:3,b:true,fill:'F2F2F2',kn:true})]));
     if(h.first)rows.push(tr([c('08.00 s.d 09.00',w2[0]),c('Pelaksanaan Rapat Pembukaan',w2[1]),c('Seluruh Anggota Tim',w2[2])]));
-    const act=a=>a.forEach(x=>rows.push(tr([c(x.w,w2[0]),c(x.k,w2[1],{b1:true}),c(x.a,w2[2])])));
+    const act=a=>a.forEach(x=>rows.push(tr([c(x.w,w2[0]),c(x.k,w2[1],{sch:true}),c(x.a,w2[2])])));
     act(h.pagi);if(h.pagi.length||h.siang.length)rows.push(tr([c('12.00 s.d 13.00',w2[0]),c('ISHOMA',w2[1]),c('',w2[2])]));act(h.siang);
     if(!h.last)rows.push(tr([c('16.00 s.d 17.00',w2[0]),c('Penyelesaian Audit Hari '+h.h,w2[1]),c('',w2[2])]))});
   out.push(tb(rows,w2));
@@ -352,7 +361,7 @@ function rencanaAudit(d){
   out.push(p('Pengesahan Rencana Audit',{b:true,before:240,after:80,keepNext:true}));
   const w4=[1900,2900,2900,W-7700],sg=(j,n)=>new TableRow({cantSplit:true,height:{value:1500,rule:'atLeast'},children:[c(j,w4[0],{b:true}),c('\n\n'+(n||'')+'\n(Nama)',w4[1],{al:CT}),c('\n\n…………………………\n(Tanda Tangan)',w4[2],{al:CT}),c('\n\n'+(d.tglBA||'')+'\n(Tanggal)',w4[3],{al:CT})]});
   out.push(tb([sg('Ketua Tim Audit',d.ketua),sg('Kepala Teknik Tambang',d.ktt)],w4));
-  return new Document({styles:{default:{document:{run:{font:F,size:Z}}}},sections:[{properties:{page:{size:A4,margin:M}},children:out}]})}
+  return new Document({styles:{default:{document:{run:{font:F,size:Z}}}},sections:[{properties:{page:{size:A4,margin:M}},footers:{default:stdFooter('Rencana Audit SMKP – '+(d.co||''),A4.width-M.left-M.right,F)},children:out}]})}
 
 const api={rencanaAudit,beritaAcara,laporan,lampiran1,lampiran2,lampiran3,lampiran4,lampiran5,lampiran6,toBlob,toBuffer,fmtTgl};
 if(typeof module!=='undefined') module.exports=api; else root.DocGen=api;
