@@ -529,7 +529,15 @@ function libRes(l){const y=Number(auditYear());return l.replace(/\{co\}/g,S.ba.a
 function libRaw(it,m){const o=S.plan.lib[it.id+'|'+m];return o!=null?String(o).split('\n').map(x=>x.trim()).filter(Boolean):((SLIB[it.id]||{})[m]||[])}
 function libLines(it,m){return libRaw(it,m).map(libRes)}
 function setLib(id,m,v){const def=((SLIB[id]||{})[m]||[]).join('\n'),nv=String(v).split('\n').map(x=>x.trim()).filter(Boolean).join('\n');if(nv===def)delete S.plan.lib[id+'|'+m];else S.plan.lib[id+'|'+m]=nv;save('plan');render()}
-function sampleLines(m,sm,it){const L=it?libLines(it,m).map(x=>'• '+x):[];
+// sampel mengikuti relevansi departemen (profil dan pengecualian): departemen yang tidak relevan tidak dimasukkan
+function sampleLines(m,sm,it){
+  if(!it||!deptList().length)return sampleLines0(m,sm,it);
+  const ds=deptList(),rel=ds.filter(d=>relMet(d,it.id,m)),sm2=m==='WWC'?Object.assign({},sm,{wwc:sm.wwc.filter(x=>{const d=String(x.key).split(' – ').slice(1).join(' – ');return !d||rel.includes(d)})}):sm;
+  if(m==='WWC')sm2.nW=sm2.wwc.reduce((t,x)=>t+x.n,0);
+  const r=sampleLines0(m,sm2,it);
+  if(rel.length===ds.length)return r;
+  return r.concat(rel.length?['Departemen yang diperiksa: '+rel.join('; ')+' ('+rel.length+' dari '+ds.length+' departemen)']:['!Tidak ada departemen yang relevan untuk metode ini; periksa isi profil departemen']);}
+function sampleLines0(m,sm,it){const L=it?libLines(it,m).map(x=>'• '+x):[];
   switch(m){
    case 'TD':return L.length?['Seluruh dokumen berikut (100%, tanpa sampling):',...L]:['Seluruh dokumen terkait (100%, tanpa sampling)'];
    case 'TR':return [`Rekaman periode ${sm.p.periodeTR} – seluruh bulan/semester, sebanyak mungkin${L.length?':':''}`,...L];
