@@ -1327,7 +1327,7 @@ function go(t){if(t===cur&&!document.querySelector('#main .skel')){window.scroll
   window.scrollTo(0,0);
   frame().then(()=>{if(tok===_goTok)return render().then(()=>window.scrollTo(0,0))})}
 function tabsFor(){return Store.role==='auditee'?TABS.filter(t=>t[0]==='temuan'):TABS}
-async function render(){const y=window.scrollY;const a=document.activeElement,id=a&&a.dataset&&a.dataset.p,k=a&&a.dataset&&a.dataset.k;
+async function render(){const y=window.scrollY,pk0=document.querySelector('.pschk'),pkt=pk0?pk0.scrollTop:0;const a=document.activeElement,id=a&&a.dataset&&a.dataset.p,k=a&&a.dataset&&a.dataset.k;
   const tabs=tabsFor();if(!tabs.find(t=>t[0]===cur))cur=tabs[0][0];const tb=tabs.find(t=>t[0]==cur),si=stepInfo();
   $('#nav').innerHTML=tabs.map(t=>{const n=NUMBERED.indexOf(t[0]),inf=si[t[0]];
     return (t[0]==='cmp'?'<hr>':'')+`<li><button class="${t[0]==cur?'on':''}" onclick="go('${t[0]}')" ${t[0]==cur?'aria-current="page"':''}><span class="n ${inf&&inf.done?'done':''}">${n>=0?(inf&&inf.done?'✓':n+1):'•'}</span><span class="t">${t[1]}</span><span class="p">${inf?inf.p:''}</span></button></li>`}).join('');
@@ -1336,7 +1336,7 @@ async function render(){const y=window.scrollY;const a=document.activeElement,id
   const ix=S._index||[];$('#auditSel').innerHTML=ix.map(x=>`<option value="${x.id}" ${x.id===Store.cur()?'selected':''}>${esc(x.label)}${x.locked?' (final)':''}</option>`).join('');
   $('#who').textContent={admin:'Auditor',reader:'Pembaca',auditee:'Auditi'}[Store.role]||'';$('#btnOut').classList.toggle('hide',!Store.url());
   let html;try{html=await tb[2]()}catch(e){html='<div class="card err">'+esc(e.message)+'</div>'}
-  const mn=$('#main'),sw=mn.querySelector('.skel');mn.innerHTML=html;if(sw){mn.classList.remove('swap');void mn.offsetWidth;mn.classList.add('swap')}window.scrollTo({top:y,behavior:'instant'});document.querySelectorAll('input[data-ind]').forEach(e=>{e.indeterminate=true});lockUI();hydrateLazy();
+  const mn=$('#main'),sw=mn.querySelector('.skel');mn.innerHTML=html;if(sw){mn.classList.remove('swap');void mn.offsetWidth;mn.classList.add('swap')}window.scrollTo({top:y,behavior:'instant'});{const pk1=document.querySelector('.pschk');if(pk1&&pkt)pk1.scrollTop=pkt}document.querySelectorAll('input[data-ind]').forEach(e=>{e.indeterminate=true});lockUI();hydrateLazy();
   if(id){const el=document.querySelector(`[data-p="${id}"][data-k="${k}"]`);if(el&&el.tagName!=='SELECT'&&el.type!=='checkbox'){el.focus({preventScroll:true});try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}}}
 function lockUI(){const r=Store.role;const lk=isLocked();const bn=$('#lockbn');if(bn)bn.remove();
   if(lk){const d=document.createElement('div');d.id='lockbn';d.className='note';d.style.marginBottom='14px';d.innerHTML='<b>Audit ini sudah final dan terkunci.</b> Nilai, rencana, dan laporan tidak bisa diubah; tindak lanjut dan unduhan tetap aktif.';$('#main').prepend(d)}
